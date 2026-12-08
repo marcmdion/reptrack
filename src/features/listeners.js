@@ -54,6 +54,7 @@ export function setupRealtimeListeners() {
       });
       syncSessionNameInput();
       refreshHistoryView();
+      renderPlan();
     }),
   );
 }

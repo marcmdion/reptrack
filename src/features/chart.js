@@ -54,7 +54,7 @@ function initChart() {
         legend: {
           display: true,
           position: 'bottom',
-          labels: { boxWidth: 8, font: { size: 10 } },
+          labels: { boxWidth: 8, font: { size: 12 } },
         },
         tooltip: {
           mode: 'index',
@@ -174,8 +174,8 @@ export function renderChart(targetExercise) {
         borderColor: lineColor(i),
         borderWidth: 2,
         tension: 0.4,
-        pointRadius: 0,
-        pointHoverRadius: 4,
+        pointRadius: 3,
+        pointHoverRadius: 6,
         spanGaps: true,
       });
     });
@@ -194,7 +194,8 @@ export function renderChart(targetExercise) {
       borderDash: [5, 5],
       borderWidth: 2,
       tension: 0.4,
-      pointRadius: 0,
+      pointRadius: 3,
+      pointHoverRadius: 6,
       spanGaps: true,
     });
   }

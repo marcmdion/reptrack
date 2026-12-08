@@ -247,20 +247,20 @@ function renderManagerList() {
 
     const upBtn = document.createElement('button');
     upBtn.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
-    upBtn.className = `text-faint hover:text-fg transition ${index === 0 ? 'opacity-30 cursor-not-allowed' : ''}`;
+    upBtn.className = `text-muted hover:text-fg transition ${index === 0 ? 'opacity-30 cursor-not-allowed' : ''}`;
     upBtn.onclick = () => {
       if (index > 0) moveExercise(index, -1);
     };
 
     const downBtn = document.createElement('button');
     downBtn.innerHTML = '<i class="fa-solid fa-arrow-down"></i>';
-    downBtn.className = `text-faint hover:text-fg transition ${index === state.availableExercises.length - 1 ? 'opacity-30 cursor-not-allowed' : ''}`;
+    downBtn.className = `text-muted hover:text-fg transition ${index === state.availableExercises.length - 1 ? 'opacity-30 cursor-not-allowed' : ''}`;
     downBtn.onclick = () => {
       if (index < state.availableExercises.length - 1) moveExercise(index, 1);
     };
 
     const renameBtn = document.createElement('button');
-    renameBtn.innerHTML = '<i class="fa-solid fa-pen text-[10px]"></i>';
+    renameBtn.innerHTML = '<i class="fa-solid fa-pen text-xs"></i>';
     renameBtn.className =
       'w-6 h-6 rounded-full bg-input text-fg hover:bg-raised transition flex items-center justify-center ml-2';
 

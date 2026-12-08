@@ -29,4 +29,8 @@ initPlan();
 initTheme();
 initMobility();
 
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) {
+  import('./preview.js').then((m) => m.bootPreview());
+}
+
 registerSW({ immediate: true });

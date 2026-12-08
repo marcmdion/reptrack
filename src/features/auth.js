@@ -129,6 +129,7 @@ export function initAuth(onUserReady) {
 
       onUserReady(user);
     } else {
+      if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) return;
       state.currentUser = null;
       state.chartDefaultApplied = false;
       authScreen.classList.remove('opacity-0', 'pointer-events-none');
