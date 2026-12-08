@@ -2,6 +2,8 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { cardioExercises } from '../lib/constants.js';
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
+import { programDays } from '../lib/program.js';
+import { sessionHeading } from '../lib/sessionHeading.js';
 import { escapeHtml, getLocalDateId, groupProgramSets, showToast } from '../lib/utils.js';
 import { confirmDialog } from '../lib/confirm.js';
 import { deleteLog, refreshHistoryView } from './listeners.js';
@@ -27,15 +29,15 @@ export function attachEditListeners(el, item, isTodayView = false) {
               : `
             <div class="flex items-center gap-2">
               <div class="flex-1">
-                <label class="text-[9px] text-subtle uppercase px-1">Sets</label>
+                <label class="text-xs text-subtle uppercase px-1">Sets</label>
                 <input type="number" id="edit-sets-${safeId}" value="${escapeHtml(item.setCount || 1)}" class="w-full bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
               </div>
               <div class="flex-1">
-                <label class="text-[9px] text-subtle uppercase px-1">Load</label>
+                <label class="text-xs text-subtle uppercase px-1">Load</label>
                 <input type="text" id="edit-weight-${safeId}" value="${escapeHtml(wDisplay)}" class="w-full bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
               </div>
               <div class="flex-1">
-                <label class="text-[9px] text-subtle uppercase px-1">Reps</label>
+                <label class="text-xs text-subtle uppercase px-1">Reps</label>
                 <input type="number" id="edit-reps-${safeId}" value="${escapeHtml(item.reps)}" class="w-full bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
               </div>
             </div>
@@ -129,12 +131,12 @@ function buildHistoryRow(item) {
     const wDisplay = item.weight === 'BW' ? 'BW' : `${item.weight}kg`;
     el.innerHTML = `
       <div class="flex-1">
-        <div class="font-semibold text-fg2 text-sm">${escapeHtml(item.exercise)} <span class="text-[9px] text-subtle font-normal ml-1">${item.setCount > 1 ? escapeHtml(`${item.setCount} SETS`) : ''}</span></div>
+        <div class="font-semibold text-fg2 text-sm">${escapeHtml(item.exercise)} <span class="text-xs text-subtle font-normal ml-1">${item.setCount > 1 ? escapeHtml(`${item.setCount} SETS`) : ''}</span></div>
         <div class="text-xs text-subtle mt-0.5">${isCardio ? `${escapeHtml(item.weight)} mins` : `${escapeHtml(wDisplay)} × ${escapeHtml(item.reps)}`}</div>
       </div>
       <div class="flex items-center gap-3">
-        <div class="text-xs font-mono text-faint">${isCardio ? '<i class="fa-solid fa-stopwatch"></i>' : item.weight === 'BW' ? '-' : (item.weight * item.reps * (item.setCount || 1)).toFixed(0)}</div>
-        <button class="edit-log-btn text-faint hover:text-accent transition p-2"><i class="fa-solid fa-pen"></i></button>
+        <div class="text-xs font-mono text-muted">${isCardio ? '<i class="fa-solid fa-stopwatch"></i>' : item.weight === 'BW' ? '-' : (item.weight * item.reps * (item.setCount || 1)).toFixed(0)}</div>
+        <button class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center"><i class="fa-solid fa-pen"></i></button>
       </div>
     `;
   } else if (item.type === 'bodyweight') {
@@ -142,7 +144,7 @@ function buildHistoryRow(item) {
       <div class="flex-1 flex items-center gap-2"><i class="fa-solid fa-weight-scale text-subtle text-xs"></i><span class="font-semibold text-fg2 text-sm">Body Weight</span></div>
       <div class="flex items-center gap-3">
         <div class="font-bold text-fg text-sm">${escapeHtml(item.weight)}kg</div>
-        <button class="edit-log-btn text-faint hover:text-accent transition p-2"><i class="fa-solid fa-pen"></i></button>
+        <button class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center"><i class="fa-solid fa-pen"></i></button>
       </div>
     `;
   }
@@ -158,11 +160,11 @@ function buildSessionRow(w) {
 
   el.innerHTML = `
     <div class="flex-1">
-      <div class="font-semibold text-fg2 text-sm">${escapeHtml(w.exercise)} <span class="text-[9px] text-subtle font-normal ml-1">${(w.setCount || 1) > 1 ? escapeHtml(`${w.setCount} SETS`) : ''}</span></div>
+      <div class="font-semibold text-fg2 text-sm">${escapeHtml(w.exercise)} <span class="text-xs text-subtle font-normal ml-1">${(w.setCount || 1) > 1 ? escapeHtml(`${w.setCount} SETS`) : ''}</span></div>
       <div class="text-xs text-subtle mt-0.5">${isCardio ? `${escapeHtml(w.weight)} mins` : `${escapeHtml(w.weight === 'BW' ? 'BW' : `${w.weight}kg`)} × ${escapeHtml(w.reps)}`}</div>
     </div>
     <div class="flex items-center gap-1">
-      <button class="edit-log-btn text-faint hover:text-accent transition p-2"><i class="fa-solid fa-pen"></i></button>
+      <button class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center"><i class="fa-solid fa-pen"></i></button>
     </div>
   `;
 
@@ -188,15 +190,15 @@ function buildSetGroup(group, buildRow) {
 
   const header = document.createElement('button');
   header.type = 'button';
-  header.className = 'w-full flex justify-between items-center py-3 text-left';
+  header.className = 'w-full min-h-11 flex justify-between items-center py-3 text-left';
   header.innerHTML = `
     <div class="flex-1">
-      <div class="font-semibold text-fg2 text-sm">${escapeHtml(group.exercise)} <span class="text-[9px] text-subtle font-normal ml-1">${escapeHtml(`${group.sets.length} ${group.sets.length === 1 ? 'SET' : 'SETS'}`)}</span></div>
+      <div class="font-semibold text-fg2 text-sm">${escapeHtml(group.exercise)} <span class="text-xs text-subtle font-normal ml-1">${escapeHtml(`${group.sets.length} ${group.sets.length === 1 ? 'SET' : 'SETS'}`)}</span></div>
       <div class="text-xs text-subtle mt-0.5">${escapeHtml(formatSetSummary(group.sets))}</div>
     </div>
     <div class="flex items-center gap-3">
-      <div class="text-xs font-mono text-faint">${volume ? volume.toFixed(0) : '-'}</div>
-      <span class="text-faint p-2"><i class="fa-solid fa-chevron-down text-xs transition-transform ${expanded ? 'rotate-180' : ''}"></i></span>
+      <div class="text-xs font-mono text-muted">${volume ? volume.toFixed(0) : '-'}</div>
+      <span class="text-muted p-2"><i class="fa-solid fa-chevron-down text-xs transition-transform ${expanded ? 'rotate-180' : ''}"></i></span>
     </div>
   `;
   header.addEventListener('click', () => {
@@ -243,7 +245,12 @@ export function renderHistory(items) {
         year: 'numeric',
       });
       const sessionName = state.sessionsCache[dateId] || '';
-      const displaySessionName = sessionName || dateStr;
+      const programKey = grouped[dateId].find((item) => item.programDay)?.programDay;
+      const heading = sessionHeading({
+        name: sessionName,
+        programLabel: programDays[programKey]?.label || '',
+        dateLabel: dateStr,
+      });
 
     const dayContainer = document.createElement('div');
     dayContainer.className = 'mb-8';
@@ -252,19 +259,24 @@ export function renderHistory(items) {
     dateHeader.className = 'flex justify-between items-end border-b border-line pb-2 mb-2';
 
     const leftDiv = document.createElement('div');
-    const dateSpan = document.createElement('span');
-    dateSpan.className = 'text-[10px] text-accent uppercase tracking-widest font-semibold';
-    dateSpan.textContent = dateStr;
-    leftDiv.appendChild(dateSpan);
+    if (heading.dateLabel) {
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'text-xs text-accent uppercase tracking-widest font-semibold';
+      dateSpan.textContent = heading.dateLabel;
+      leftDiv.appendChild(dateSpan);
+    }
 
     const nameContainer = document.createElement('div');
-    nameContainer.className = 'flex items-center gap-2 group cursor-pointer mt-1';
+    nameContainer.className = 'flex items-center gap-1 cursor-pointer mt-1';
     const nameSpan = document.createElement('span');
     nameSpan.className = 'text-fg text-lg font-bold';
-    nameSpan.textContent = displaySessionName;
-    const nameEditIcon = document.createElement('i');
-    nameEditIcon.className = 'fa-solid fa-pen text-fainter text-[10px] opacity-0 group-hover:opacity-100 transition ml-2';
-    nameContainer.append(nameSpan, nameEditIcon);
+    nameSpan.textContent = heading.title;
+    const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.className = 'min-h-11 min-w-11 inline-flex items-center justify-center text-muted';
+    renameBtn.setAttribute('aria-label', 'Rename session');
+    renameBtn.innerHTML = '<i class="fa-solid fa-pen text-xs"></i>';
+    nameContainer.append(nameSpan, renameBtn);
 
     nameContainer.addEventListener('click', () => {
       const input = document.createElement('input');
@@ -303,7 +315,7 @@ export function renderHistory(items) {
     leftDiv.appendChild(nameContainer);
     dateHeader.appendChild(leftDiv);
     const countSpan = document.createElement('span');
-    countSpan.className = 'text-[10px] text-subtle font-mono';
+    countSpan.className = 'text-xs text-subtle font-mono';
     countSpan.textContent = `${groupProgramSets(grouped[dateId]).length} logs`;
     dateHeader.appendChild(countSpan);
     dayContainer.appendChild(dateHeader);
@@ -326,7 +338,7 @@ export function renderSessionLogs(workouts) {
   });
 
   if (sessionWorkouts.length === 0) {
-    container.innerHTML = '<div class="text-faint text-xs tracking-wide">No logs for this session yet.</div>';
+    container.innerHTML = '<div class="text-muted text-xs tracking-wide">No logs for this session yet.</div>';
     return;
   }
 

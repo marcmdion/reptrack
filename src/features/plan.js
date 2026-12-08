@@ -2,12 +2,14 @@ import { addDoc, collection, deleteDoc, doc, getDoc, setDoc, updateDoc } from 'f
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
 import { getLocalDateId, showToast } from '../lib/utils.js';
+import { isPersonalRecord, progressLine } from '../lib/progress.js';
+import { raceCard } from '../lib/race.js';
+import { isTrainingWeekComplete, trainingWeekStreak, weekDateIds } from '../lib/week.js';
 import {
   PROGRAM_ID,
   dayKeyForDate,
   defaultStartDateId,
   getDayPlan,
-  nextRepState,
   nextTarget,
   lastSessionSets,
   pastSessions,
@@ -16,6 +18,7 @@ import {
   weekSchedule,
   stepWeight,
 } from '../lib/program.js';
+import { startRest } from './navigation.js';
 import { getSelectedLogDateId, saveSessionName } from './sessions.js';
 
 const REST_SECONDS = 90;
@@ -23,8 +26,9 @@ const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 let startDateId = null;
 let dayOverride = null; // { dateId, dayKey } when the user picks a different workout for a date
-const weightOverrides = {}; // `${dateId}|${exercise}` -> weight
+const weightOverrides = new Map();
 const pending = new Set();
+let lastSetUndo;
 
 const settingsRef = () => doc(db, 'users', state.currentUser.uid, 'settings', 'program');
 const workoutsRef = () => collection(db, 'users', state.currentUser.uid, 'workouts');
@@ -73,13 +77,17 @@ function todaysDocs(dateId, exercise) {
   );
 }
 
-function targetFor(item, dateId) {
-  const docs = todaysDocs(dateId, item.name);
+function exerciseKey(dateId, exercise) {
+  return `${state.currentUser.uid}|${dateId}|${exercise}`;
+}
+
+function targetFor(item, dateId, docs) {
   const computed = nextTarget(item, pastSessions(state.workoutsCache, item.name, dateId, dateIdOf));
-  if (docs.length) return { ...computed, weight: docs[0].weight, reps: docs[0].targetReps || computed.reps };
-  const key = `${dateId}|${item.name}`;
-  if (key in weightOverrides) return { ...computed, weight: weightOverrides[key] };
-  return computed;
+  const lastSet = docs.at(-1);
+  const recordedPlan = docs.findLast((set) => set.plannedWeight != null);
+  const savedWeight = recordedPlan?.plannedWeight ?? lastSet?.weight ?? computed.weight;
+  const weight = weightOverrides.get(exerciseKey(dateId, item.name)) ?? savedWeight;
+  return { ...computed, weight, savedWeight, reps: lastSet?.targetReps ?? computed.reps };
 }
 
 function logDate(dateId, offset) {
@@ -98,47 +106,121 @@ async function ensureSessionName(dateId, label) {
 }
 
 function startRestTimer() {
-  document.querySelector(`.timer-btn[data-time="${REST_SECONDS}"]`)?.click();
+  startRest(REST_SECONDS);
 }
 
-async function withPending(key, fn) {
-  if (pending.has(key)) return;
+async function withPending(key, fn, onError = () => showToast('Error saving', true)) {
+  if (pending.has(key)) return false;
   pending.add(key);
   try {
     await fn();
+    return true;
   } catch {
-    showToast('Error saving', true);
+    onError();
+    return false;
   } finally {
     pending.delete(key);
   }
 }
 
-function onSetTap(plan, item, itemIndex, setIndex, dateId, target) {
-  const existing = todaysDocs(dateId, item.name).find((w) => w.setIndex === setIndex);
-  const next = nextRepState(existing ? existing.reps : null, target.reps);
-  withPending(`${dateId}|${item.name}|${setIndex}`, async () => {
-    if (!existing) {
-      await addDoc(workoutsRef(), {
-        exercise: item.name,
-        weight: target.weight,
-        reps: next,
-        setCount: 1,
-        timestamp: logDate(dateId, itemIndex),
-        dateStr: logDate(dateId, 0).toLocaleDateString(),
-        program: PROGRAM_ID,
-        programDay: plan.key,
-        setIndex,
-        targetSets: item.sets,
-        targetReps: target.reps,
-      });
-      if (!item.supersetFirst) startRestTimer();
-      ensureSessionName(dateId, plan.label);
-    } else if (next == null) {
-      await deleteDoc(doc(workoutsRef(), existing.id));
-    } else {
-      await updateDoc(doc(workoutsRef(), existing.id), { reps: next });
-    }
+function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
+  const existing = todaysDocs(dateId, item.name).some((w) => w.setIndex === setIndex);
+  if (existing) return;
+  const uid = state.currentUser.uid;
+  withPending(key, async () => {
+    const ref = await addDoc(workoutsRef(), {
+      exercise: item.name,
+      weight: target.weight,
+      plannedWeight: target.weight,
+      reps: target.reps,
+      setCount: 1,
+      timestamp: logDate(dateId, itemIndex),
+      dateStr: logDate(dateId, 0).toLocaleDateString(),
+      program: PROGRAM_ID,
+      programDay: plan.key,
+      setIndex,
+      targetSets: item.sets,
+      targetReps: target.reps,
+    });
+    if (state.currentUser?.uid !== uid) return;
+    if (!item.supersetFirst) startRestTimer();
+    ensureSessionName(dateId, plan.label);
+    lastSetUndo?.dismiss();
+    lastSetUndo = {
+      id: ref.id,
+      dismiss: showToast(`Set ${setIndex + 1} logged`, false, {
+        label: 'Undo',
+        run: () => {
+          const logged = state.workoutsCache.find((w) => w.id === ref.id);
+          if (state.currentUser?.uid !== uid || logged?.weight !== target.weight || logged?.reps !== target.reps) return;
+          withPending(key, async () => {
+            await deleteDoc(ref);
+            showToast('Set removed');
+          });
+        },
+      }),
+    };
   });
+}
+
+function editSet(item, set, key, chipId, savedWeight) {
+  if (pending.has(key)) return;
+  const uid = state.currentUser.uid;
+  const ref = doc(workoutsRef(), set.id);
+  const dialog = document.getElementById('plan-set-editor');
+  const form = document.getElementById('plan-set-form');
+  const weight = document.getElementById('plan-set-weight');
+  const reps = document.getElementById('plan-set-reps');
+  const save = document.getElementById('plan-set-save');
+  const remove = document.getElementById('plan-set-remove');
+  const cancel = document.getElementById('plan-set-cancel');
+  const error = document.getElementById('plan-set-editor-error');
+  const bodyweight = item.equip === 'bw';
+  document.getElementById('plan-set-editor-details').textContent = `${item.name} · Set ${set.setIndex + 1}`;
+  document.getElementById('plan-set-weight-label').textContent = bodyweight ? 'Load' : item.each ? 'Load (kg each)' : 'Load (kg)';
+  weight.type = bodyweight ? 'text' : 'number';
+  weight.readOnly = bodyweight;
+  weight.min = '0';
+  weight.step = '0.1';
+  weight.inputMode = 'decimal';
+  weight.value = set.weight;
+  reps.value = set.reps;
+  error.textContent = '';
+
+  async function writeSet(change, successMessage) {
+    if (state.currentUser?.uid !== uid) {
+      dialog.close();
+      return;
+    }
+    save.disabled = remove.disabled = cancel.disabled = true;
+    error.textContent = '';
+    const saved = await withPending(key, change, () => {
+      error.textContent = 'Could not update this set. Try again.';
+    });
+    save.disabled = remove.disabled = cancel.disabled = false;
+    if (!saved) return;
+    if (lastSetUndo?.id === set.id) lastSetUndo.dismiss();
+    dialog.close();
+    showToast(successMessage);
+  }
+
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    writeSet(() => updateDoc(ref, {
+      weight: bodyweight ? set.weight : weight.valueAsNumber,
+      reps: reps.valueAsNumber,
+      // Older sets stored only the actual weight, so retain the current saved plan on first edit.
+      plannedWeight: set.plannedWeight ?? savedWeight,
+    }), 'Set updated');
+  };
+  remove.onclick = () => writeSet(() => deleteDoc(ref), 'Set removed');
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = (event) => {
+    if (pending.has(key)) event.preventDefault();
+  };
+  dialog.onclose = () => document.getElementById(chipId)?.focus();
+  dialog.showModal();
+  if (bodyweight) reps.focus();
 }
 
 function onCardioTap(plan, item, itemIndex, dateId) {
@@ -162,27 +244,43 @@ function onCardioTap(plan, item, itemIndex, dateId) {
   });
 }
 
-function onWeightChange(item, dateId, current, direction) {
-  const next = stepWeight(item, current, direction);
-  weightOverrides[`${dateId}|${item.name}`] = next;
-  const docs = todaysDocs(dateId, item.name);
-  if (docs.length) {
-    withPending(`${dateId}|${item.name}|weight`, () =>
-      Promise.all(docs.map((w) => updateDoc(doc(workoutsRef(), w.id), { weight: next }))),
-    );
-  } else {
+function bindStepper(button, apply) {
+  let timer = null;
+  let delay = 400;
+  let moved = false;
+  const clearTimer = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+  const end = () => {
+    clearTimer();
+    button.removeEventListener('pointerup', end);
+    button.removeEventListener('pointercancel', end);
+    button.removeEventListener('pointerleave', end);
+    if (moved) renderPlan();
+  };
+  button.addEventListener('pointerdown', (e) => {
+    if (e.button != null && e.button !== 0) return;
+    e.preventDefault();
+    apply();
+    moved = true;
+    delay = 400;
+    const tick = () => {
+      apply();
+      delay = Math.max(70, Math.round(delay * 0.72));
+      timer = setTimeout(tick, delay);
+    };
+    timer = setTimeout(tick, delay);
+    button.addEventListener('pointerup', end);
+    button.addEventListener('pointercancel', end);
+    button.addEventListener('pointerleave', end);
+  });
+  button.addEventListener('click', (e) => {
+    if (e.detail !== 0) return;
+    apply();
     renderPlan();
-  }
+  });
 }
-
-const REASON_TEXT = {
-  start: { text: 'Start weight', cls: 'text-subtle' },
-  up: { text: 'Weight up', cls: 'text-accent' },
-  reps: { text: '+1 rep', cls: 'text-accent' },
-  same: { text: 'Same as last time', cls: 'text-subtle' },
-  deload: { text: 'Deload -10%', cls: 'text-warn' },
-  bw: { text: '', cls: '' },
-};
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -198,12 +296,12 @@ function setCircle(reps, targetReps, label) {
   const base =
     'w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold transition active:scale-95 select-none';
   if (reps == null) {
-    btn.className = `${base} bg-input border border-raised text-faint`;
-  } else if (reps >= targetReps) {
+    btn.className = `${base} bg-input border border-raised text-muted`;
+  } else if (reps === targetReps) {
     btn.className = `${base} bg-accent text-on-accent`;
     btn.innerHTML = '<i class="fa-solid fa-check"></i>';
   } else {
-    btn.className = `${base} bg-amber-500/20 border border-amber-500/50 text-warn`;
+    btn.className = `${base} ${reps > targetReps ? 'bg-accent text-on-accent' : 'bg-amber-500/20 border border-amber-500/50 text-warn'}`;
     btn.textContent = reps;
   }
   return btn;
@@ -211,17 +309,22 @@ function setCircle(reps, targetReps, label) {
 
 function renderLiftRow(plan, item, index, liftNumber, dateId) {
   const row = el('div', 'py-4 border-b border-line-soft last:border-0');
-  const target = targetFor(item, dateId);
-  const docs = todaysDocs(dateId, item.name);
+  const docs = todaysDocs(dateId, item.name).sort((a, b) => a.setIndex - b.setIndex);
+  const target = targetFor(item, dateId, docs);
+  const sets = Array.from({ length: item.sets }, (_, index) => docs.find((set) => set.setIndex === index));
+  const allSetsLogged = sets.every(Boolean);
+  const history = state.workoutsCache.filter((w) => w.exercise === item.name);
+  const pr = sets.some((set) => set && isPersonalRecord(set, history.filter((w) => w.id !== set.id)));
 
   const top = el('div', 'flex justify-between items-start gap-3');
   const info = el('div', 'min-w-0');
-  info.append(el('div', 'text-sm font-semibold text-fg2', `${liftNumber}. ${item.name}`));
+  const title = el('div', 'text-sm font-semibold text-fg2 flex flex-wrap items-center gap-2');
+  title.append(document.createTextNode(`${liftNumber}. ${item.name}`));
+  if (pr) title.append(el('span', 'pr-badge rounded-full bg-accent text-on-accent text-xs font-bold px-2 py-0.5', 'PR'));
+  info.append(title);
 
-  const meta = el('div', 'text-[10px] mt-1 flex flex-wrap gap-x-2');
+  const meta = el('div', 'text-xs mt-1 flex flex-wrap gap-x-2');
   meta.append(el('span', 'text-muted font-mono', `${item.sets} × ${target.reps}${item.note ? ` (${item.note})` : ''}`));
-  const reason = REASON_TEXT[target.reason];
-  if (reason?.text) meta.append(el('span', reason.cls, reason.text));
   if (item.superset) {
     const text = item.supersetFirst ? `No rest, go to ${item.superset}` : `Superset w/ ${item.superset}`;
     meta.append(el('span', 'text-info', text));
@@ -229,57 +332,67 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   info.append(meta);
   top.append(info);
 
-  const rightCol = el('div', 'flex flex-col items-end shrink-0 gap-1.5');
-  if (target.weight !== 'BW') {
+  const rightCol = el('div', 'flex flex-col items-end shrink-0 gap-1');
+  if (!allSetsLogged && target.weight !== 'BW') {
     const weightBox = el('div', 'flex items-center gap-1');
-    const minus = el('button', 'w-8 h-8 rounded-full bg-input text-muted hover:text-fg text-xs');
+    const minus = el('button', 'w-11 h-11 rounded-full bg-input text-muted hover:text-fg text-sm select-none');
     minus.type = 'button';
+    minus.style.touchAction = 'none';
     minus.innerHTML = '<i class="fa-solid fa-minus"></i>';
-    minus.setAttribute('aria-label', `Lower ${item.name} weight`);
-    minus.onclick = () => onWeightChange(item, dateId, target.weight, -1);
-    const plus = el('button', 'w-8 h-8 rounded-full bg-input text-muted hover:text-fg text-xs');
+    minus.setAttribute('aria-label', `Lower ${item.name} next set weight`);
+    const plus = el('button', 'w-11 h-11 rounded-full bg-input text-muted hover:text-fg text-sm select-none');
     plus.type = 'button';
+    plus.style.touchAction = 'none';
     plus.innerHTML = '<i class="fa-solid fa-plus"></i>';
-    plus.setAttribute('aria-label', `Raise ${item.name} weight`);
-    plus.onclick = () => onWeightChange(item, dateId, target.weight, 1);
-    weightBox.append(minus, el('span', 'text-sm font-bold text-fg w-[4.5rem] text-center', formatKg(target.weight, item.each)), plus);
-    rightCol.append(weightBox);
-  } else {
+    plus.setAttribute('aria-label', `Raise ${item.name} next set weight`);
+    let live = target.weight;
+    const label = el('span', 'text-sm font-bold text-fg w-[4.5rem] text-center', formatKg(live, item.each));
+    const apply = (direction) => {
+      live = stepWeight(item, live, direction);
+      weightOverrides.set(exerciseKey(dateId, item.name), live);
+      label.textContent = formatKg(live, item.each);
+    };
+    bindStepper(minus, () => apply(-1));
+    bindStepper(plus, () => apply(1));
+    weightBox.append(minus, label, plus);
+    rightCol.append(el('span', 'text-xs uppercase tracking-widest text-muted', 'Next set'), weightBox);
+  } else if (!allSetsLogged) {
     rightCol.append(el('span', 'text-sm font-bold text-fg', 'BW'));
-  }
-
-  const last = lastSessionSets(state.workoutsCache, item.name, dateId, dateIdOf, 3);
-  if (last) {
-    const lastBox = el('div', 'text-right max-w-[5.5rem]');
-    lastBox.append(el('div', 'text-[9px] uppercase tracking-widest text-faint font-semibold', 'Last'));
-    if (last.weight !== 'BW') {
-      lastBox.append(
-        el('div', 'text-[10px] text-subtle font-mono leading-tight', formatKg(last.weight, item.each)),
-      );
-    }
-    lastBox.append(el('div', 'text-[10px] text-muted font-mono leading-tight', last.reps.join(' · ')));
-    rightCol.append(lastBox);
   }
 
   top.append(rightCol);
   row.append(top);
+  const last = lastSessionSets(state.workoutsCache, item.name, dateId, dateIdOf, 3);
+  const line = last ? progressLine(last, target.weight, { each: !!item.each }) : '';
+  if (line) row.append(el('div', 'text-xs text-muted mt-1 leading-snug', line));
 
   const circles = el('div', 'flex gap-3 mt-3');
-  for (let s = 0; s < item.sets; s++) {
-    const d = docs.find((w) => w.setIndex === s);
-    const btn = setCircle(d ? d.reps : null, target.reps, `${item.name} set ${s + 1}`);
-    btn.onclick = () => onSetTap(plan, item, index, s, dateId, target);
+  let done = 0;
+  sets.forEach((d, s) => {
+    const label = `${item.name} set ${s + 1}`;
+    const key = `${exerciseKey(dateId, item.name)}|${s}`;
+    const btn = setCircle(d?.reps, target.reps, d
+      ? `Edit ${label}, ${formatKg(d.weight, item.each)}, ${d.reps} reps`
+      : `Log ${label}, ${formatKg(target.weight, item.each)}, ${target.reps} reps`);
+    btn.id = `plan-${plan.key}-${index}-set-${s}`;
+    if (d) {
+      done++;
+      btn.title = `${formatKg(d.weight, item.each)} × ${d.reps}`;
+      btn.onclick = () => editSet(item, d, key, btn.id, target.savedWeight);
+    } else {
+      btn.onclick = () => logSet(plan, item, index, s, dateId, target, key);
+    }
     circles.append(btn);
-  }
+  });
   row.append(circles);
-  return { row, done: docs.filter((w) => w.setIndex < item.sets).length, total: item.sets };
+  return { row, done, total: item.sets };
 }
 
 function renderCardioRow(plan, item, index, dateId) {
   const row = el('div', 'py-4 border-b border-line-soft last:border-0 flex justify-between items-center gap-3');
   const info = el('div');
   info.append(el('div', 'text-sm font-semibold text-fg2', item.name));
-  info.append(el('div', 'text-[10px] text-muted font-mono mt-1', `${item.minutes} min`));
+  info.append(el('div', 'text-xs text-muted font-mono mt-1', `${item.minutes} min`));
   const done = todaysDocs(dateId, item.name).length > 0;
   const btn = setCircle(done ? 1 : null, 1, `${item.name} done`);
   btn.onclick = () => onCardioTap(plan, item, index, dateId);
@@ -298,10 +411,10 @@ function renderDayPicker(container, dateId, activeKey) {
     btn.style.order = String(order);
     const active = key === activeKey;
     const isNatural = key === naturalKey;
-    btn.className = `flex flex-col items-center py-1.5 rounded-xl text-[9px] font-semibold uppercase tracking-wide transition ${
+    btn.className = `flex flex-col items-center justify-center min-h-11 rounded-xl text-xs font-semibold uppercase tracking-wide transition ${
       active ? 'bg-fg text-bg' : isNatural ? 'bg-input text-fg' : 'bg-surface text-subtle hover:text-fg'
     }`;
-    btn.append(el('span', 'text-[11px]', DAY_LETTERS[dow]));
+    btn.append(el('span', 'text-xs', DAY_LETTERS[dow]));
     btn.append(el('span', 'opacity-70 normal-case', programDays[key].label.replace('Upper ', 'Up ').replace('Lower ', 'Lo ')));
     btn.onclick = () => {
       dayOverride = { dateId, dayKey: key };
@@ -313,7 +426,7 @@ function renderDayPicker(container, dateId, activeKey) {
 }
 
 function renderStartDateEditor(container) {
-  const wrap = el('div', 'flex items-center justify-between gap-2 mb-4 text-[10px] text-subtle');
+  const wrap = el('div', 'flex items-center justify-between gap-2 mb-4 text-xs text-subtle');
   wrap.append(el('span', 'uppercase tracking-widest font-semibold', 'Program start'));
   const input = el('input', 'bg-input text-fg text-xs rounded-full px-3 py-1 focus:outline-none');
   input.type = 'date';
@@ -334,7 +447,70 @@ function renderStartDateEditor(container) {
 
 let showStartEditor = false;
 
+function dayFlags(id, todayId) {
+  const rest = dayKeyForDate(id) === 'rest';
+  const done = !!(state.sessionsCache[id] || state.workoutsCache.some((w) => dateIdOf(w) === id));
+  const upcoming = id > todayId || (id === todayId && !done);
+  return { rest, done, upcoming };
+}
+
+function streakWeeks(todayId) {
+  const weeks = [];
+  let anchor = weekDateIds(todayId)[0];
+  for (let i = 0; i < 12; i++) {
+    const ids = weekDateIds(anchor);
+    weeks.push(ids.map((id) => dayFlags(id, todayId)));
+    const [y, m, d] = ids[0].split('-').map(Number);
+    anchor = getLocalDateId(new Date(y, m - 1, d - 7));
+  }
+  return weeks;
+}
+
+function renderWeekAndRace() {
+  const strip = document.getElementById('week-strip');
+  const raceEl = document.getElementById('race-card');
+  if (!strip || !raceEl) return;
+  strip.replaceChildren();
+  raceEl.replaceChildren();
+  if (!state.currentUser) return;
+
+  const todayId = getLocalDateId();
+  const ids = weekDateIds(getSelectedLogDateId());
+  const days = ids.map((id) => dayFlags(id, todayId));
+  const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const row = el('div', 'grid grid-cols-7 gap-1');
+  days.forEach((day, i) => {
+    const cell = el('div', `flex flex-col items-center justify-center min-h-11 rounded-xl text-xs font-semibold ${
+      ids[i] === todayId ? 'ring-2 ring-accent ' : ''
+    }${day.done ? 'bg-accent/15 text-fg' : 'text-muted'}`);
+    cell.append(el('span', '', letters[i]));
+    if (day.rest) cell.append(el('span', 'font-medium text-muted', 'Rest'));
+    else cell.append(el('span', day.done ? 'text-accent leading-none' : 'text-muted leading-none', day.done ? '●' : '·'));
+    row.append(cell);
+  });
+  strip.append(row);
+
+  const note = el('div', 'flex items-center justify-between mt-1');
+  if (isTrainingWeekComplete(days)) note.append(el('span', 'text-xs font-semibold text-accent', 'Week done'));
+  const streak = trainingWeekStreak(streakWeeks(todayId));
+  if (streak >= 2) note.append(el('span', 'text-xs text-muted ml-auto', `${streak}-week streak`));
+  if (note.childNodes.length) strip.append(note);
+
+  const card = raceCard(todayId);
+  if (!card) return;
+  const box = el('div', 'rounded-2xl border border-line bg-surface px-3 py-2');
+  box.append(el('p', 'text-xs text-fg leading-snug', card.text));
+  if (card.tip) box.append(el('p', 'text-xs text-muted mt-1', card.tip));
+  raceEl.append(box);
+}
+
+export function primePlan(dateId) {
+  startDateId = dateId;
+  renderPlan();
+}
+
 export function renderPlan() {
+  renderWeekAndRace();
   const container = document.getElementById('plan-body');
   const titleEl = document.getElementById('plan-title');
   const weekEl = document.getElementById('plan-week');
@@ -363,13 +539,13 @@ export function renderPlan() {
 
   if (dayKey === 'rest') {
     container.append(el('div', 'text-center py-6 text-subtle text-sm', 'Rest day. Recover, eat, sleep.'));
-    container.append(el('div', 'text-center text-[10px] text-faint', 'Missed a day? Pick it above.'));
+    container.append(el('div', 'text-center text-xs text-muted', 'Missed a day? Pick it above.'));
     return;
   }
 
-  const progress = el('div', 'flex justify-between items-center text-[10px] uppercase tracking-widest font-semibold mb-1');
+  const progress = el('div', 'flex justify-between items-center text-xs uppercase tracking-widest font-semibold mb-1');
   container.append(progress);
-  if (plan.note) container.append(el('div', 'text-[10px] text-info mb-1', plan.note));
+  if (plan.note) container.append(el('div', 'text-xs text-info mb-1', plan.note));
 
   const list = el('div');
   let done = 0;
@@ -387,7 +563,9 @@ export function renderPlan() {
 
   const finished = total > 0 && done >= total;
   progress.append(el('span', finished ? 'text-accent' : 'text-subtle', finished ? 'Session complete' : `${done} / ${total} done`));
-  progress.append(el('span', 'text-faint normal-case tracking-normal', 'Tap = done. Tap again = fewer reps.'));
+  if (plan.items.some((item) => !item.cardio)) {
+    progress.append(el('span', 'text-muted normal-case tracking-normal', 'Tap a completed set to edit.'));
+  }
 }
 
 export function initPlan() {

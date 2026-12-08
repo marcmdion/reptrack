@@ -1,0 +1,70 @@
+/** One line comparing the last session to today's load, so the two can't disagree. */
+
+export function formatProgressLoad(weight, each = false) {
+  if (weight === 'BW') return 'BW';
+  const n = Number(weight);
+  if (!Number.isFinite(n)) return String(weight ?? '');
+  const num = Number.isInteger(n) ? String(n) : n.toFixed(1);
+  return `${num}kg${each ? ' ea' : ''}`;
+}
+
+/** ↑ heavier than last, ↓ lighter, = same load. Bodyweight is always =. */
+export function loadArrow(lastWeight, todayWeight) {
+  if (lastWeight === 'BW' || todayWeight === 'BW') return '=';
+  const last = Number(lastWeight);
+  const today = Number(todayWeight);
+  if (!Number.isFinite(last) || !Number.isFinite(today)) return '=';
+  if (today > last + 1e-9) return '↑';
+  if (today < last - 1e-9) return '↓';
+  return '=';
+}
+
+/**
+ * @param {{ weight?: unknown, weights?: unknown[], reps?: number[] } | null} last
+ * @param {unknown} todayWeight
+ * Mixed loads compare against the lightest set, which is what progression uses.
+ */
+export function progressLine(last, todayWeight, { each = false } = {}) {
+  if (!last?.reps?.length) return '';
+  const weights = last.weights?.length ? last.weights : [last.weight];
+  const bodyweight = weights.some((w) => w === 'BW') || todayWeight === 'BW';
+  const uniform = weights.every((w) => w === weights[0] || Number(w) === Number(weights[0]));
+  const lastLoad = bodyweight || uniform
+    ? formatProgressLoad(weights[0], each)
+    : `${weights.map((w) => {
+      const n = Number(w);
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
+    }).join('/')}kg${each ? ' ea' : ''}`;
+  const baseline = bodyweight ? 'BW' : Math.min(...weights.map(Number));
+  const arrow = loadArrow(baseline, bodyweight ? 'BW' : todayWeight);
+  return `Last ${lastLoad} · ${last.reps.join('/')} → Today ${formatProgressLoad(bodyweight ? 'BW' : todayWeight, each)} ${arrow}`;
+}
+
+/** Epley estimate. Null for bodyweight or a non-numeric load. */
+export function estimated1rm(weight, reps) {
+  if (weight === 'BW') return null;
+  const w = Number(weight);
+  const r = Number(reps);
+  if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(r) || r < 0) return null;
+  return w * (1 + r / 30);
+}
+
+/**
+ * True when this set beats the best load or the best estimated 1RM in priorSets.
+ * The first log of an exercise is not a PR. Bodyweight and cardio never are.
+ */
+export function isPersonalRecord(set, priorSets) {
+  if (!set || set.cardio || set.weight === 'BW') return false;
+  const weight = Number(set.weight);
+  const estimate = estimated1rm(set.weight, set.reps);
+  if (!Number.isFinite(weight) || weight <= 0 || estimate == null) return false;
+  const priors = (priorSets || []).filter((p) => {
+    if (!p || p === set || p.cardio || p.weight === 'BW') return false;
+    const w = Number(p.weight);
+    return Number.isFinite(w) && w > 0 && estimated1rm(p.weight, p.reps) != null;
+  });
+  if (!priors.length) return false;
+  const bestLoad = Math.max(...priors.map((p) => Number(p.weight)));
+  const bestEstimate = Math.max(...priors.map((p) => estimated1rm(p.weight, p.reps)));
+  return weight > bestLoad || estimate > bestEstimate;
+}

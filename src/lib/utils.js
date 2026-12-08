@@ -59,16 +59,42 @@ export function setButtonLoading(button, isLoading, loadingText = 'Saving...') {
   }
 }
 
-export function showToast(msg, isError = false) {
+export function showToast(msg, isError = false, action) {
+  const host = document.getElementById('toast-root');
   const div = document.createElement('div');
-  div.className = `fixed top-20 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-full text-sm font-bold shadow-2xl z-[100] animate-fade-in ${isError ? 'bg-red-500 text-white' : 'bg-accent text-on-accent'}`;
-  div.textContent = msg;
-  document.body.appendChild(div);
-  setTimeout(() => {
+  div.className = `${host ? '' : 'fixed left-1/2 -translate-x-1/2 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))]'} pointer-events-auto min-h-11 px-4 rounded-full text-sm font-bold shadow-2xl z-[100] animate-fade-in flex items-center ${isError ? 'bg-red-500 text-white' : 'bg-accent text-on-accent'}`;
+  const message = document.createElement('span');
+  message.setAttribute('role', isError ? 'alert' : 'status');
+  message.textContent = msg;
+  div.append(message);
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ml-2 min-h-11 min-w-11 px-4 text-sm font-bold underline';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      dismiss();
+      action.run();
+    });
+    div.classList.add('whitespace-nowrap');
+    div.append(button);
+  }
+  (host || document.body).appendChild(div);
+  const timeout = setTimeout(() => {
+    if (action) {
+      dismiss();
+      return;
+    }
     div.style.opacity = '0';
     div.style.transition = 'opacity 0.3s ease';
     setTimeout(() => div.remove(), 300);
-  }, 3000);
+  }, action ? 8000 : 3000);
+
+  function dismiss() {
+    clearTimeout(timeout);
+    div.remove();
+  }
+  return dismiss;
 }
 
 // Legacy inline handlers referenced window.showToast

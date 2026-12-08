@@ -30,6 +30,7 @@ self.addEventListener('message', (event) => {
       body: 'Ready for your next set',
       tag: 'reptrack-rest',
       renotify: true,
+      silent: true,
     });
   }, delay);
 });

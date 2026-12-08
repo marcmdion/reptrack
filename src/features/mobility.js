@@ -119,15 +119,15 @@ function render() {
   if (running) {
     status.textContent =
       run.phase === 'gap' ? `Get ready: ${list[run.index]}` : `${run.index + 1} / ${list.length} · ${list[run.index]}`;
-    status.className = 'text-[10px] text-accent font-medium mt-0.5 truncate max-w-[12rem]';
+    status.className = 'text-xs text-accent font-medium mt-0.5 truncate max-w-[12rem]';
   } else if (run.phase === 'done') {
     status.textContent = 'Routine complete';
-    status.className = 'text-[10px] text-accent font-semibold mt-0.5';
+    status.className = 'text-xs text-accent font-semibold mt-0.5';
     display.textContent = '00:00';
     display.className = 'text-3xl font-mono text-muted font-light';
   } else {
     status.textContent = 'Pick a time, or tap an exercise';
-    status.className = 'text-[10px] text-subtle mt-0.5';
+    status.className = 'text-xs text-subtle mt-0.5';
     display.textContent = '00:00';
     display.className = 'text-3xl font-mono text-muted font-light';
   }
@@ -145,12 +145,12 @@ function render() {
     row.setAttribute('aria-label', `Start timer from ${ex}`);
 
     const indexSpan = document.createElement('span');
-    indexSpan.className = `text-[10px] font-mono w-4 shrink-0 ${active ? 'text-accent' : 'text-faint'}`;
+    indexSpan.className = `text-xs font-mono w-4 shrink-0 ${active ? 'text-accent' : 'text-muted'}`;
     indexSpan.textContent = i + 1;
 
     const nameSpan = document.createElement('span');
     nameSpan.className = `flex-1 min-w-0 text-sm font-medium ${
-      active ? 'text-fg' : done ? 'text-faint line-through decoration-1' : 'text-fg2'
+      active ? 'text-fg' : done ? 'text-muted line-through decoration-1' : 'text-fg2'
     }`;
     nameSpan.textContent = ex;
     row.append(indexSpan, nameSpan);

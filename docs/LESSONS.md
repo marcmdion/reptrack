@@ -2,6 +2,7 @@
 
 One line per entry. Breakages: `- YYYY-MM-DD: <what broke> | <what fixed it>`. Features: casual one-liner saying what shipped and roughly when.
 
+- Dec 2026: shipped the one-handed log pass — sticky rest bar with a green finish (no iOS sound), progress line, week strip, and bigger steppers. See [log UX](features/log-ux.md).
 - 2026-11-27: Rest timer paused podcasts and disabled Siri on iPhone because starting it held a Now Playing audio session (silent unlock buffer plus beeps scheduled for the whole rest; audio-element fallback is playback) | iOS timer never opens an audio session
 - 2026-10-29: Rest timer held a multi-minute media track that ducked podcasts for the whole rest | Play a brief end-only alert instead (#35)
 - 2026-10-26: Rest timer stalled when the app was backgrounded | Switch to wall-clock endsAt (#29)

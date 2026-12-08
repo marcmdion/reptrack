@@ -17,7 +17,7 @@
   --c-fg2: 229 231 235;
   --c-fg3: 209 213 219;
   --c-muted: 156 163 175;
-  --c-subtle: 107 114 128;
+  --c-subtle: 114 121 135;
   --c-faint: 75 85 99;
   --c-fainter: 55 65 81;
   --c-accent: 0 230 118;
@@ -42,7 +42,7 @@
   --c-fg2: 56 51 46;
   --c-fg3: 74 68 61;
   --c-muted: 99 91 82;
-  --c-subtle: 120 111 100;
+  --c-subtle: 113 104 93;
   --c-faint: 152 142 129;
   --c-fainter: 176 166 152;
   --c-accent: 154 91 63;
@@ -67,7 +67,7 @@
   --c-fg2: 45 47 42;
   --c-fg3: 61 63 57;
   --c-muted: 87 89 80;
-  --c-subtle: 110 111 102;
+  --c-subtle: 103 104 95;
   --c-faint: 142 141 131;
   --c-fainter: 166 164 154;
   --c-accent: 61 107 74;
@@ -159,6 +159,7 @@ a {
 }
 
 .modal-bg { background-color: var(--modal-bg); backdrop-filter: blur(8px); }
+.set-editor::backdrop { background-color: var(--modal-bg); backdrop-filter: blur(8px); }
 
 input[type="date"]::-webkit-calendar-picker-indicator {
   filter: var(--date-icon-filter);
@@ -167,4 +168,26 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+
+body.rest-open main { padding-bottom: 12rem; }
+
+#rest-bar.rest-done {
+  background-color: rgb(var(--c-accent));
+  color: rgb(var(--c-on-accent));
+  animation: restPulse 0.5s ease-in-out 8;
+}
+#rest-bar.rest-done #rest-bar-progress { background-color: rgb(var(--c-on-accent)); }
+#rest-bar.rest-done #rest-bar-stop { color: inherit; }
+
+@keyframes restPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.45); }
+}
+
+.pr-badge { animation: prFlash 0.55s ease-in-out 3; }
+
+@keyframes prFlash {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
 .pt-safe { padding-top: env(safe-area-inset-top, 20px); }

@@ -52,7 +52,7 @@ On iPhone and iPad the rest timer **never opens an audio session**. It does not 
 
 That session is what paused podcasts and disabled Siri. WebKit registers a running audio context, or an `<audio>` element, as the Now Playing app. iOS then gives that app the side button, so holding it does not start Siri, and other audio pauses. Scheduling the end beeps at the start of the rest (or playing a silent unlock buffer) turns the session on immediately and holds it until the timer ends. Suspending the context does not reliably give Siri back.
 
-The countdown stays on screen. Vibration runs where the browser allows it. **“Rest alerts when app is in background”** posts a notification when rest ends.
+The countdown stays on screen, including a bar above the bottom nav. When rest ends that bar turns green and pulses for a few seconds — that flash is the cue on iPhone. Vibration runs where the browser allows it. **“Rest alerts when app is in background”** posts a silent notification when rest ends, so iOS does not play its own sound over a podcast.
 
 On desktop, three short beeps play when rest ends. Where the browser supports it, the page sets the audio session to **ambient** first so the beeps mix instead of taking playback, and the context is suspended while the timer counts. Android browsers that cannot opt into a mixable session play no timer sound, so they cannot take audio focus.
 
