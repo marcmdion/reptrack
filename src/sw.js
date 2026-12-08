@@ -1,6 +1,7 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { clientsClaim } from 'workbox-core';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { shouldShowRestNotification } from './lib/restControl.js';
 
 self.skipWaiting();
 clientsClaim();
@@ -24,8 +25,10 @@ self.addEventListener('message', (event) => {
   if (data.cancel) return;
 
   const delay = Math.max(0, data.endsAt - Date.now());
-  restAlarmTimer = setTimeout(() => {
+  restAlarmTimer = setTimeout(async () => {
     restAlarmTimer = null;
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!shouldShowRestNotification(open)) return;
     void self.registration.showNotification('Rest complete', {
       body: 'Ready for your next set',
       tag: 'reptrack-rest',

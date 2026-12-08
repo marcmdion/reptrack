@@ -29,16 +29,18 @@ export function bootPreview() {
   const dateInput = document.getElementById('input-date');
   if (dateInput) dateInput.value = today;
 
+  const ago = (days) => {
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    return getLocalDateId(date);
+  };
   state.currentUser = { uid: 'preview' };
   state.bodyweightCache = [];
   state.sessionsCache = { '2026-11-18': 'Easy spin' };
   state.workoutsCache = [
-    ...[0, 1, 2].map((setIndex) => logged('2026-12-01', 'Hack Squat', {
-      weight: 60, reps: 10, setIndex, programDay: 'lowerA', targetReps: 10, targetSets: 3,
+    ...[0, 1, 2].map((setIndex) => logged(ago(35), 'Hack Squat', {
+      weight: 65, reps: 10, setIndex, programDay: 'lowerA', targetReps: 10, targetSets: 3,
     })),
-    logged(today, 'Hack Squat', {
-      weight: 65, reps: 10, setIndex: 0, programDay: 'lowerA', targetReps: 10, targetSets: 3,
-    }),
     logged('2026-12-07', 'Bench Press', {
       weight: 40, reps: 10, setIndex: 0, programDay: 'upperA', targetReps: 10, targetSets: 3,
     }),

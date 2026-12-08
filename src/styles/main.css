@@ -167,9 +167,52 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.6;
 }
 
-.pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
 
-body.rest-open main { padding-bottom: 12rem; }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-header {
+  height: calc(4rem + var(--safe-top));
+  padding-top: var(--safe-top);
+}
+
+.app-main {
+  padding-top: calc(5rem + var(--safe-top));
+  padding-bottom: calc(10rem + var(--safe-bottom));
+}
+
+body.rest-open .app-main {
+  padding-bottom: calc(14rem + var(--safe-bottom));
+}
+
+.pb-safe { padding-bottom: var(--safe-bottom); }
+
+/* 16px stops iOS from zooming the page when a field is focused. */
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  font-size: 16px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgb(var(--c-accent)) !important;
+  outline-offset: 2px;
+}
+
+body,
+body * {
+  touch-action: manipulation;
+}
 
 #rest-bar.rest-done {
   background-color: rgb(var(--c-accent));

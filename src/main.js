@@ -33,4 +33,17 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) 
   import('./preview.js').then((m) => m.bootPreview());
 }
 
-registerSW({ immediate: true });
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, registration) {
+    if (!registration) return;
+    const check = () => {
+      if (document.body.classList.contains('rest-open')) return;
+      registration.update().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+    });
+    check();
+  },
+});

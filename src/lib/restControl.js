@@ -7,3 +7,25 @@ export function shouldStartPreset(pointerDownOnStop, seconds) {
   const n = Number(seconds);
   return Number.isFinite(n) && n > 0;
 }
+
+/**
+ * What to do with a rest saved before the page closed.
+ * `done` covers the short green flash. Anything older is dropped.
+ */
+export function resumeRest(saved, now = Date.now(), finishMs = 4000) {
+  const endsAt = Number(saved?.endsAt);
+  const totalSeconds = Number(saved?.totalSeconds);
+  if (!Number.isFinite(endsAt) || !Number.isFinite(totalSeconds) || totalSeconds <= 0) {
+    return { action: 'clear' };
+  }
+  const remaining = endsAt - now;
+  if (remaining > totalSeconds * 1000 + 5000) return { action: 'clear' };
+  if (remaining > 0) return { action: 'resume', endsAt, totalSeconds };
+  if (-remaining < finishMs) return { action: 'done' };
+  return { action: 'clear' };
+}
+
+/** The silent rest notification is only for when no window is on screen. */
+export function shouldShowRestNotification(clients) {
+  return !(clients || []).some((client) => client?.visibilityState === 'visible');
+}

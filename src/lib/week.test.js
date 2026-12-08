@@ -14,6 +14,16 @@ describe('weekDateIds', () => {
       '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13',
     ]);
   });
+
+  it('starts on Monday for a Sunday, including across a DST fallback', () => {
+    expect(weekDateIds('2026-12-13')).toEqual([
+      '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13',
+    ]);
+    // 5 Apr 2026 is the New Zealand fallback Sunday. Calendar days, not 24-hour jumps.
+    expect(weekDateIds('2026-04-05')).toEqual([
+      '2026-03-30', '2026-03-31', '2026-04-01', '2026-04-02', '2026-04-03', '2026-04-04', '2026-04-05',
+    ]);
+  });
 });
 
 describe('isTrainingWeekComplete', () => {

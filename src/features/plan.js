@@ -2,9 +2,12 @@ import { addDoc, collection, deleteDoc, doc, getDoc, setDoc, updateDoc } from 'f
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
 import { getLocalDateId, showToast } from '../lib/utils.js';
+import { detrainPlan, rampLine, welcomeLine } from '../lib/detraining.js';
+import { createHoldRepeat } from '../lib/holdRepeat.js';
 import { isPersonalRecord, progressLine } from '../lib/progress.js';
 import { raceCard } from '../lib/race.js';
 import { isTrainingWeekComplete, trainingWeekStreak, weekDateIds } from '../lib/week.js';
+import { cardioExercises } from '../lib/constants.js';
 import {
   PROGRAM_ID,
   dayKeyForDate,
@@ -18,11 +21,42 @@ import {
   weekSchedule,
   stepWeight,
 } from '../lib/program.js';
-import { startRest } from './navigation.js';
+import { startRest, stopRest } from './navigation.js';
 import { getSelectedLogDateId, saveSessionName } from './sessions.js';
 
 const REST_SECONDS = 90;
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const WEEK_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DETRAIN_DISMISS_KEY = 'reptrack-detrain-dismiss';
+
+function readDismissed() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(DETRAIN_DISMISS_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
+
+let dismissedDetrain = null;
+
+function dismissId(exercise, since) {
+  return `${state.currentUser?.uid}|${exercise}|${since}`;
+}
+
+function isDismissed(exercise, since) {
+  if (!dismissedDetrain) dismissedDetrain = readDismissed();
+  return dismissedDetrain.has(dismissId(exercise, since));
+}
+
+function dismissDetrain(exercise, since) {
+  if (!dismissedDetrain) dismissedDetrain = readDismissed();
+  dismissedDetrain.add(dismissId(exercise, since));
+  try {
+    localStorage.setItem(DETRAIN_DISMISS_KEY, JSON.stringify([...dismissedDetrain]));
+  } catch {
+    // The in-memory set still hides it until reload.
+  }
+}
 
 let startDateId = null;
 let dayOverride = null; // { dateId, dayKey } when the user picks a different workout for a date
@@ -143,7 +177,8 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
       targetReps: target.reps,
     });
     if (state.currentUser?.uid !== uid) return;
-    if (!item.supersetFirst) startRestTimer();
+    const startedRest = !item.supersetFirst;
+    if (startedRest) startRestTimer();
     ensureSessionName(dateId, plan.label);
     lastSetUndo?.dismiss();
     lastSetUndo = {
@@ -153,6 +188,7 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
         run: () => {
           const logged = state.workoutsCache.find((w) => w.id === ref.id);
           if (state.currentUser?.uid !== uid || logged?.weight !== target.weight || logged?.reps !== target.reps) return;
+          if (startedRest) stopRest();
           withPending(key, async () => {
             await deleteDoc(ref);
             showToast('Set removed');
@@ -245,38 +281,44 @@ function onCardioTap(plan, item, itemIndex, dateId) {
 }
 
 function bindStepper(button, apply) {
-  let timer = null;
-  let delay = 400;
-  let moved = false;
-  const clearTimer = () => {
-    if (timer) clearTimeout(timer);
-    timer = null;
-  };
+  const schedule = { set: (fn, ms) => setTimeout(fn, ms), clear: clearTimeout };
+  const hold = createHoldRepeat(schedule);
+  let fromPointer = false;
   const end = () => {
-    clearTimer();
+    const was = hold.holding;
+    hold.stop();
     button.removeEventListener('pointerup', end);
     button.removeEventListener('pointercancel', end);
-    button.removeEventListener('pointerleave', end);
-    if (moved) renderPlan();
+    if (was && button.isConnected) renderPlan();
   };
   button.addEventListener('pointerdown', (e) => {
     if (e.button != null && e.button !== 0) return;
     e.preventDefault();
+    fromPointer = true;
+    setTimeout(() => {
+      fromPointer = false;
+    }, 700);
+    hold.stop();
+    button.removeEventListener('pointerup', end);
+    button.removeEventListener('pointercancel', end);
     apply();
-    moved = true;
-    delay = 400;
-    const tick = () => {
+    hold.start(() => {
+      if (!button.isConnected) return false;
       apply();
-      delay = Math.max(70, Math.round(delay * 0.72));
-      timer = setTimeout(tick, delay);
-    };
-    timer = setTimeout(tick, delay);
+    });
     button.addEventListener('pointerup', end);
     button.addEventListener('pointercancel', end);
-    button.addEventListener('pointerleave', end);
+    try {
+      button.setPointerCapture?.(e.pointerId);
+    } catch {
+      // The pointer can already be gone on a very fast tap.
+    }
   });
   button.addEventListener('click', (e) => {
-    if (e.detail !== 0) return;
+    if (fromPointer || e.detail !== 0) {
+      fromPointer = false;
+      return;
+    }
     apply();
     renderPlan();
   });
@@ -365,6 +407,7 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   const last = lastSessionSets(state.workoutsCache, item.name, dateId, dateIdOf, 3);
   const line = last ? progressLine(last, target.weight, { each: !!item.each }) : '';
   if (line) row.append(el('div', 'text-xs text-muted mt-1 leading-snug', line));
+  if (item.equip !== 'bw') row.append(detrainNote(item, dateId, target.weight, !allSetsLogged));
 
   const circles = el('div', 'flex gap-3 mt-3');
   let done = 0;
@@ -386,6 +429,53 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   });
   row.append(circles);
   return { row, done, total: item.sets };
+}
+
+function detrainLogs() {
+  return state.workoutsCache.map((w) => ({
+    exercise: w.exercise,
+    weight: w.weight,
+    dateId: dateIdOf(w),
+    cardio: !!w.cardio || cardioExercises.includes(w.exercise),
+  }));
+}
+
+function detrainNote(item, dateId, todayWeight, canApply) {
+  const advice = detrainPlan({
+    logs: detrainLogs(),
+    exercise: item.name,
+    beforeDateId: dateId,
+    todayWeight,
+    equip: item.equip,
+    canApply,
+  });
+  if (!advice) return document.createTextNode('');
+  const dismissed = isDismissed(item.name, advice.since);
+  const each = !!item.each;
+  if (!dismissed && advice.suggest != null) {
+    const note = el('div', 'mt-2');
+    note.append(el('p', 'text-xs text-muted leading-snug', welcomeLine(advice, { each })));
+    const actions = el('div', 'flex gap-2 mt-1');
+    const apply = el('button', 'min-h-11 min-w-11 px-3 rounded-full bg-accent text-on-accent text-sm font-semibold', 'Apply');
+    apply.type = 'button';
+    apply.setAttribute('aria-label', `Apply ${welcomeLine(advice, { each })}`);
+    apply.onclick = () => {
+      weightOverrides.set(exerciseKey(dateId, item.name), advice.suggest);
+      renderPlan();
+    };
+    const dismiss = el('button', 'min-h-11 min-w-11 px-3 rounded-full bg-input text-fg text-sm font-semibold', 'Dismiss');
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label', 'Dismiss the lighter starting weight');
+    dismiss.onclick = () => {
+      dismissDetrain(item.name, advice.since);
+      renderPlan();
+    };
+    actions.append(apply, dismiss);
+    note.append(actions);
+    return note;
+  }
+  if (!advice.ramp) return document.createTextNode('');
+  return el('p', 'text-xs text-muted mt-1 leading-snug', rampLine(advice, { each }));
 }
 
 function renderCardioRow(plan, item, index, dateId) {
@@ -479,13 +569,24 @@ function renderWeekAndRace() {
   const days = ids.map((id) => dayFlags(id, todayId));
   const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const row = el('div', 'grid grid-cols-7 gap-1');
+  row.setAttribute('role', 'list');
+  row.setAttribute('aria-label', 'This week');
   days.forEach((day, i) => {
+    const today = ids[i] === todayId;
     const cell = el('div', `flex flex-col items-center justify-center min-h-11 rounded-xl text-xs font-semibold ${
-      ids[i] === todayId ? 'ring-2 ring-accent ' : ''
+      today ? 'ring-2 ring-accent ' : ''
     }${day.done ? 'bg-accent/15 text-fg' : 'text-muted'}`);
-    cell.append(el('span', '', letters[i]));
-    if (day.rest) cell.append(el('span', 'font-medium text-muted', 'Rest'));
-    else cell.append(el('span', day.done ? 'text-accent leading-none' : 'text-muted leading-none', day.done ? '●' : '·'));
+    cell.setAttribute('role', 'listitem');
+    const stateLabel = day.rest && !day.done ? 'rest' : day.done ? 'done' : 'open';
+    cell.setAttribute('aria-label', `${WEEK_NAMES[i]}${today ? ', today' : ''}, ${stateLabel}`);
+    const letter = el('span', today ? 'underline decoration-2 underline-offset-2' : '', letters[i]);
+    letter.setAttribute('aria-hidden', 'true');
+    cell.append(letter);
+    const mark = day.rest && !day.done
+      ? el('span', 'font-medium text-muted', 'Rest')
+      : el('span', day.done ? 'text-accent leading-none' : 'text-muted leading-none', day.done ? '●' : '·');
+    mark.setAttribute('aria-hidden', 'true');
+    cell.append(mark);
     row.append(cell);
   });
   strip.append(row);
