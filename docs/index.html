@@ -17,8 +17,8 @@
         } catch (e) {}
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/reptrack/assets/index-C4o65j46.js"></script>
-  <link rel="stylesheet" crossorigin href="/reptrack/assets/index-BeTCwJtx.css">
+  <script type="module" crossorigin src="/reptrack/assets/index-BfQZs2Kx.js"></script>
+  <link rel="stylesheet" crossorigin href="/reptrack/assets/index-BVKwT7dr.css">
 <link rel="manifest" href="/reptrack/manifest.webmanifest"></head>
 <body class="bg-bg text-fg min-h-screen selection:bg-ring">
 
@@ -27,7 +27,7 @@
             MD REP<span class="text-accent font-medium">TRACK</span>
         </div>
         <div id="user-info" class="flex items-center gap-4 hidden">
-            <span id="user-email" class="text-[10px] text-subtle uppercase tracking-widest hidden sm:block"></span>
+            <span id="user-email" class="text-xs text-subtle uppercase tracking-widest hidden sm:block"></span>
             <div class="relative">
                 <button id="theme-toggle" type="button" class="text-subtle hover:text-fg transition" aria-label="Choose theme" aria-haspopup="true" aria-expanded="false">
                     <i class="fa-solid fa-palette"></i>
@@ -61,7 +61,7 @@
             <button id="register-btn" class="w-full p-4 rounded-full bg-transparent text-muted text-sm hover:text-fg transition">
                 Create Account
             </button>
-            <button id="forgot-password-btn" type="button" class="w-full p-2 text-[10px] text-subtle hover:text-fg uppercase tracking-widest transition">
+            <button id="forgot-password-btn" type="button" class="w-full p-2 text-xs text-subtle hover:text-fg uppercase tracking-widest transition">
                 Forgot password?
             </button>
         </div>
@@ -82,6 +82,31 @@
         </div>
     </div>
 
+    <dialog id="plan-set-editor" aria-labelledby="plan-set-editor-title" class="set-editor w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-line bg-surface p-5 text-fg shadow-2xl">
+        <form id="plan-set-form">
+            <h3 id="plan-set-editor-title" class="text-lg font-bold">Edit set</h3>
+            <p id="plan-set-editor-details" class="mb-4 mt-1 text-sm text-subtle"></p>
+            <div class="grid grid-cols-2 gap-3">
+                <label class="text-sm text-muted">
+                    <span id="plan-set-weight-label">Load (kg)</span>
+                    <input id="plan-set-weight" class="mt-1 w-full rounded-xl bg-input p-3 text-base text-fg" required>
+                </label>
+                <label class="text-sm text-muted">
+                    Reps
+                    <input id="plan-set-reps" type="number" min="0" step="1" inputmode="numeric" class="mt-1 w-full rounded-xl bg-input p-3 text-base text-fg" required>
+                </label>
+            </div>
+            <p id="plan-set-editor-error" role="alert" class="mt-2 text-sm text-warn"></p>
+            <div class="mt-4 flex items-center justify-between gap-2">
+                <button id="plan-set-remove" type="button" class="min-h-11 px-1 text-sm font-semibold text-warn">Remove set</button>
+                <div class="flex gap-2">
+                    <button id="plan-set-cancel" type="button" class="min-h-11 rounded-xl bg-input px-3 text-sm font-semibold">Cancel</button>
+                    <button id="plan-set-save" type="submit" class="min-h-11 rounded-xl bg-accent px-3 text-sm font-bold text-on-accent">Save</button>
+                </div>
+            </div>
+        </form>
+    </dialog>
+
     <div id="exercise-modal" class="fixed inset-0 z-[60] hidden flex items-center justify-center modal-bg p-4 animate-fade-in">
         <div class="bg-surface w-full max-w-sm rounded-[24px] p-6 border border-line shadow-2xl relative flex flex-col max-h-[80vh]">
             <button id="close-modal-btn" class="absolute top-6 right-6 text-subtle hover:text-fg">
@@ -98,7 +123,7 @@
                 </div>
 
             <div class="mt-4 pt-4 border-t border-line-soft shrink-0">
-                <p class="text-[10px] text-subtle uppercase tracking-widest font-semibold mb-2">Sync with Today's Plan</p>
+                <p class="text-xs text-subtle uppercase tracking-widest font-semibold mb-2">Sync with Today's Plan</p>
                 <p id="exercise-sync-preview" class="text-xs text-muted mb-3 leading-relaxed">Checking stored names…</p>
                 <button type="button" id="exercise-sync-btn" class="w-full p-3 rounded-xl text-sm font-semibold bg-input text-fg3 hover:text-fg hover:bg-raised transition">
                     Update stored exercise names
@@ -111,35 +136,35 @@
         
         <div id="view-log" class="view-section space-y-8 max-w-md mx-auto">
             
-            <div class="flex flex-col gap-4">
-                <div class="flex justify-between items-center">
-                    <span class="text-[10px] font-semibold text-subtle uppercase tracking-widest">Session Date</span>
-                    <div class="flex items-center bg-input rounded-full px-4 py-1.5">
-                        <input type="date" id="input-date" class="bg-transparent text-fg text-xs font-medium focus:outline-none">
-                    </div>
-                </div>
+            <div class="flex flex-col gap-3">
+                <div id="week-strip"></div>
+                <div id="race-card"></div>
+                <label class="inline-flex items-center gap-2 self-start min-h-11 rounded-full bg-input px-3">
+                    <span class="text-xs font-semibold text-muted">Date</span>
+                    <input type="date" id="input-date" class="bg-transparent text-fg text-xs font-medium focus:outline-none min-h-11">
+                </label>
                 <div id="date-warning-banner" class="hidden bg-amber-500/10 border border-amber-500/30 text-warn text-xs px-4 py-2.5 rounded-2xl flex items-center gap-2">
-                    <i class="fa-solid fa-triangle-exclamation text-warn text-[10px]"></i>
+                    <i class="fa-solid fa-triangle-exclamation text-warn text-xs"></i>
                     <span id="date-warning-text">Logging to a different date</span>
                 </div>
 
                 <section class="collapsible-section bg-surface border border-line rounded-3xl" data-collapsible="timer" data-default-expanded="true">
                     <button type="button" class="collapsible-header w-full flex justify-between items-center p-4 text-left" aria-expanded="true">
-                        <span class="text-[10px] text-subtle uppercase tracking-widest font-semibold">Rest Timer</span>
+                        <span class="text-xs text-subtle uppercase tracking-widest font-semibold">Rest Timer</span>
                         <div class="flex items-center gap-3">
                             <div id="timer-display" class="text-xl font-mono text-muted transition-colors duration-300">00:00</div>
-                            <i class="fa-solid fa-chevron-down text-faint text-xs collapsible-chevron transition-transform"></i>
+                            <i class="fa-solid fa-chevron-down text-muted text-xs collapsible-chevron transition-transform"></i>
                         </div>
                     </button>
                     <div class="collapsible-body px-4 pb-4">
                         <div class="flex justify-between gap-2">
-                            <button type="button" class="timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="30">30s</button>
-                            <button type="button" class="timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
-                            <button type="button" class="timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
-                            <button type="button" class="timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="120">120s</button>
-                            <button type="button" id="timer-cancel" class="hidden flex-1 bg-red-500/10 text-red-500 text-xs py-2.5 rounded-full transition-colors font-medium" title="Cancel Timer">Stop</button>
+                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="30">30s</button>
+                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
+                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
+                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="120">120s</button>
+                            <button type="button" id="timer-cancel" class="hidden min-h-11 flex-1 bg-red-500/10 text-red-500 text-xs py-2.5 rounded-full transition-colors font-medium" title="Cancel Timer">Stop</button>
                         </div>
-                        <button type="button" id="timer-notify-enable" class="hidden mt-2 w-full text-[11px] text-accent py-2 rounded-full border border-raised bg-input/50 hover:bg-input transition-colors">
+                        <button type="button" id="timer-notify-enable" class="hidden mt-2 w-full min-h-11 text-xs text-accent rounded-full border border-raised bg-input/50 hover:bg-input transition-colors">
                             Enable rest alerts when app is in background
                         </button>
                     </div>
@@ -149,10 +174,10 @@
             <section id="plan-section" class="bg-surface border border-line rounded-3xl p-4">
                 <div class="flex justify-between items-center mb-4">
                     <div>
-                        <div class="text-[10px] text-subtle uppercase tracking-widest font-semibold">Today's Plan</div>
+                        <div class="text-xs text-subtle uppercase tracking-widest font-semibold">Today's Plan</div>
                         <div id="plan-title" class="text-xl font-bold text-fg mt-0.5">—</div>
                     </div>
-                    <button type="button" id="plan-week" class="text-[10px] font-semibold uppercase tracking-widest px-3 py-1.5 rounded-full bg-input text-accent border border-raised" title="Change program start date">Week 1</button>
+                    <button type="button" id="plan-week" class="min-h-11 text-xs font-semibold uppercase tracking-widest px-3 rounded-full bg-input text-accent border border-raised" title="Change program start date">Week 1</button>
                 </div>
                 <div id="plan-body">
                     <div class="flex justify-center py-6"><div class="loading-spinner"></div></div>
@@ -161,13 +186,13 @@
 
             <section class="collapsible-section bg-surface border border-line rounded-3xl" data-collapsible="bodyweight" data-default-expanded="true">
                 <button type="button" class="collapsible-header w-full flex justify-between items-center p-4 text-left" aria-expanded="true">
-                    <span class="text-[10px] text-subtle uppercase tracking-widest font-semibold">Body Weight</span>
-                    <i class="fa-solid fa-chevron-down text-faint text-xs collapsible-chevron transition-transform"></i>
+                    <span class="text-xs text-subtle uppercase tracking-widest font-semibold">Body Weight</span>
+                    <i class="fa-solid fa-chevron-down text-muted text-xs collapsible-chevron transition-transform"></i>
                 </button>
                 <div class="collapsible-body px-4 pb-4">
                     <div class="flex items-center justify-between gap-4">
                         <div>
-                            <div id="bw-status-label" class="text-[9px] text-subtle uppercase tracking-widest font-semibold">Not logged today</div>
+                            <div id="bw-status-label" class="text-xs text-subtle uppercase tracking-widest font-semibold">Not logged today</div>
                             <div class="text-fg text-sm font-medium mt-1" id="last-bw-display">—</div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -183,15 +208,15 @@
 
             <section class="collapsible-section animate-fade-in" data-collapsible="log-form" data-default-expanded="false">
                 <button type="button" class="collapsible-header w-full flex justify-between items-center py-2 text-left" aria-expanded="true">
-                    <span class="text-[10px] text-subtle uppercase tracking-widest font-semibold">Log Extra Exercise</span>
-                    <i class="fa-solid fa-chevron-down text-faint text-xs collapsible-chevron transition-transform"></i>
+                    <span class="text-xs text-subtle uppercase tracking-widest font-semibold">Log Extra Exercise</span>
+                    <i class="fa-solid fa-chevron-down text-muted text-xs collapsible-chevron transition-transform"></i>
                 </button>
                 <div class="collapsible-body">
                 <form id="log-form" class="space-y-5">
                     <div>
                         <div class="flex justify-between items-center mb-2">
-                            <label class="text-[10px] text-subtle uppercase tracking-widest font-semibold ml-1 block">Exercise</label>
-                            <button type="button" id="open-manager-btn" class="text-[10px] text-subtle hover:text-fg uppercase tracking-widest transition">
+                            <label class="text-xs text-subtle uppercase tracking-widest font-semibold ml-1 block">Exercise</label>
+                            <button type="button" id="open-manager-btn" class="min-h-11 text-xs text-subtle hover:text-fg uppercase tracking-widest transition">
                                 Edit List
                             </button>
                         </div>
@@ -207,14 +232,14 @@
                         <div id="recent-exercise-chips" class="hidden flex flex-wrap items-center gap-2 mt-2"></div>
 
                         <div class="flex justify-between items-start mt-2 ml-1 px-1">
-                            <div id="log-advice-1rm" class="text-[10px] text-accent font-mono font-semibold h-4"></div>
+                            <div id="log-advice-1rm" class="text-xs text-accent font-mono font-semibold h-4"></div>
                         </div>
                         <div id="log-recent-history" class="mt-2 ml-2 space-y-1.5 border-l border-raised pl-3"></div>
                     </div>
 
                     <div class="grid grid-cols-3 gap-3" id="log-inputs-grid">
                         <div class="col-span-1" id="container-sets">
-                            <label class="text-[10px] text-subtle uppercase tracking-widest font-semibold ml-1 mb-2 block text-center">Sets</label>
+                            <label class="text-xs text-subtle uppercase tracking-widest font-semibold ml-1 mb-2 block text-center">Sets</label>
                             <div class="relative">
                                 <select id="input-set-count" class="w-full bg-input p-4 rounded-2xl text-base font-semibold text-center appearance-none text-fg focus:outline-none focus:ring-1 focus:ring-ring">
                                     <option value="1">1</option>
@@ -227,15 +252,15 @@
                             </div>
                         </div>
                         <div class="col-span-1" id="container-weight">
-                            <label id="label-weight" class="text-[10px] text-subtle uppercase tracking-widest font-semibold ml-1 mb-2 block text-center whitespace-nowrap">Load</label>
+                            <label id="label-weight" class="text-xs text-subtle uppercase tracking-widest font-semibold ml-1 mb-2 block text-center whitespace-nowrap">Load</label>
                             <input type="text" inputmode="text" id="input-weight" placeholder="kg / BW"
-                                class="w-full bg-input p-4 rounded-2xl text-base font-semibold text-center text-fg placeholder-faint focus:outline-none focus:ring-1 focus:ring-ring transition" required>
+                                class="w-full bg-input p-4 rounded-2xl text-base font-semibold text-center text-fg placeholder-muted focus:outline-none focus:ring-1 focus:ring-ring transition" required>
                             <div id="bw-hint" class="flex justify-center mt-2">
-                                <button type="button" id="bw-chip" class="text-[10px] font-semibold uppercase tracking-widest px-3 py-1 rounded-full bg-input text-muted hover:text-fg hover:bg-line border border-raised transition">BW</button>
+                                <button type="button" id="bw-chip" class="min-h-11 text-xs font-semibold uppercase tracking-widest px-3 rounded-full bg-input text-muted hover:text-fg hover:bg-line border border-raised transition">BW</button>
                             </div>
                         </div>
                         <div class="col-span-1" id="container-reps">
-                            <label id="label-reps" class="text-[10px] text-subtle uppercase tracking-widest font-semibold ml-1 mb-2 block text-center">Reps</label>
+                            <label id="label-reps" class="text-xs text-subtle uppercase tracking-widest font-semibold ml-1 mb-2 block text-center">Reps</label>
                             <div class="relative">
                                 <select id="input-reps" class="w-full bg-input p-4 rounded-2xl text-base font-semibold text-center appearance-none text-fg focus:outline-none focus:ring-1 focus:ring-ring" required>
                                     <option value="" disabled selected>-</option>
@@ -253,17 +278,17 @@
 
             <section class="collapsible-section pt-2" data-collapsible="session-logs" data-default-expanded="true">
                 <button type="button" class="collapsible-header w-full flex justify-between items-center py-2 text-left" aria-expanded="true">
-                    <span class="text-[10px] text-subtle uppercase tracking-widest font-semibold">Session Logs</span>
-                    <i class="fa-solid fa-chevron-down text-faint text-xs collapsible-chevron transition-transform"></i>
+                    <span class="text-xs text-subtle uppercase tracking-widest font-semibold">Session Logs</span>
+                    <i class="fa-solid fa-chevron-down text-muted text-xs collapsible-chevron transition-transform"></i>
                 </button>
                 <div class="collapsible-body">
                 <div class="mb-6 relative">
                     <input type="text" id="today-session-name" placeholder="Name this session..." 
-                        class="w-full bg-transparent text-xl font-bold text-fg placeholder-fainter focus:outline-none pb-2 border-b border-raised focus:border-fg transition-colors">
+                        class="w-full bg-transparent text-xl font-bold text-fg placeholder-muted focus:outline-none pb-2 border-b border-raised focus:border-fg transition-colors">
                 </div>
 
                 <div id="today-list" class="space-y-0">
-                    <div class="text-center py-8 text-faint text-xs tracking-wide">Ready to work.</div>
+                    <div class="text-center py-8 text-muted text-xs tracking-wide">Ready to work.</div>
                 </div>
                 </div>
             </section>
@@ -294,28 +319,28 @@
                 <div class="relative h-80 w-full">
                     <canvas id="progressChart"></canvas>
                     <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-6 bg-surface rounded-2xl">
-                        <i class="fa-solid fa-chart-line text-2xl text-faint mb-3"></i>
+                        <i class="fa-solid fa-chart-line text-2xl text-muted mb-3"></i>
                         <p class="text-sm text-muted font-medium">No data yet</p>
-                        <p class="text-xs text-faint mt-1">Log workouts to see your progress chart.</p>
+                        <p class="text-xs text-muted mt-1">Log workouts to see your progress chart.</p>
                     </div>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
                 <div class="bg-surface border border-line p-5 rounded-3xl">
-                    <div class="text-[10px] text-subtle uppercase tracking-widest font-semibold mb-1">Best 1RM (Est)</div>
+                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Best 1RM (Est)</div>
                     <div id="stat-est-1rm" class="text-2xl font-bold text-accent">-</div>
                 </div>
                 <div class="bg-surface border border-line p-5 rounded-3xl">
-                    <div class="text-[10px] text-subtle uppercase tracking-widest font-semibold mb-1">Peak Load</div>
+                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Peak Load</div>
                     <div id="stat-max-weight" class="text-2xl font-bold text-fg">-</div>
                 </div>
                 <div class="bg-surface border border-line p-5 rounded-3xl">
-                    <div class="text-[10px] text-subtle uppercase tracking-widest font-semibold mb-1">Total Vol</div>
+                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Total Vol</div>
                     <div id="stat-total-volume" class="text-xl font-semibold text-fg3">-</div>
                 </div>
                 <div class="bg-surface border border-line p-5 rounded-3xl">
-                    <div class="text-[10px] text-subtle uppercase tracking-widest font-semibold mb-1">Total Reps</div>
+                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Total Reps</div>
                     <div id="stat-total-reps" class="text-xl font-semibold text-fg3">-</div>
                 </div>
             </div>
@@ -327,17 +352,17 @@
             <div class="bg-surface border border-line p-5 rounded-3xl flex flex-col gap-4">
                 <div class="flex justify-between items-center w-full">
                     <div class="flex flex-col">
-                        <h2 class="text-[10px] text-subtle uppercase tracking-widest font-semibold">Interval Timer</h2>
-                        <div id="flex-timer-status" class="text-[10px] text-subtle mt-0.5">Pick a time, or tap an exercise</div>
+                        <h2 class="text-xs text-subtle uppercase tracking-widest font-semibold">Interval Timer</h2>
+                        <div id="flex-timer-status" class="text-xs text-subtle mt-0.5">Pick a time, or tap an exercise</div>
                     </div>
                     <div id="flex-timer-display" class="text-3xl font-mono text-muted font-light transition-colors duration-300">00:00</div>
                 </div>
                 <div class="flex justify-between gap-2 mt-2">
-                    <button type="button" class="flex-timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="30">30s</button>
-                    <button type="button" class="flex-timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="45">45s</button>
-                    <button type="button" class="flex-timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
-                    <button type="button" class="flex-timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
-                    <button type="button" id="flex-timer-cancel" class="hidden flex-1 bg-red-500/10 text-red-500 text-xs py-2.5 rounded-full transition-colors font-medium" title="Cancel Timer">Stop</button>
+                    <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="30">30s</button>
+                    <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="45">45s</button>
+                    <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
+                    <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
+                    <button type="button" id="flex-timer-cancel" class="hidden min-h-11 flex-1 bg-red-500/10 text-red-500 text-xs py-2.5 rounded-full transition-colors font-medium" title="Cancel Timer">Stop</button>
                 </div>
             </div>
 
@@ -355,23 +380,35 @@
 
     </main>
 
+    <div id="above-nav" class="fixed left-0 right-0 z-[60] flex flex-col pointer-events-none" style="bottom: calc(4rem + env(safe-area-inset-bottom, 0px))">
+        <div id="toast-root" class="flex flex-col items-center gap-2 px-3"></div>
+        <div id="rest-bar" class="hidden pointer-events-auto bg-surface border-t border-line-soft" role="status" aria-live="polite">
+            <div id="rest-bar-progress" class="h-0.5 bg-accent" style="width: 100%"></div>
+            <div class="flex items-center justify-between gap-3 px-4 min-h-11">
+                <span id="rest-bar-label" class="text-xs font-semibold uppercase tracking-widest">Rest</span>
+                <span id="rest-bar-time" class="font-mono text-lg font-semibold tabular-nums">00:00</span>
+                <button type="button" id="rest-bar-stop" class="min-h-11 min-w-11 px-4 text-sm font-semibold">Stop</button>
+            </div>
+        </div>
+    </div>
+
     <nav class="fixed bottom-0 left-0 right-0 z-50 bg-bg/90 backdrop-blur-lg border-t border-line-soft pb-safe pt-2">
         <div class="grid grid-cols-4 items-center h-14 max-w-md mx-auto">
             <button class="nav-link active flex flex-col items-center justify-center w-full h-full gap-1.5" data-target="view-log">
                 <i class="fa-solid fa-pen-nib text-lg"></i>
-                <span class="text-[9px] font-semibold uppercase tracking-widest">Log</span>
+                <span class="text-xs font-semibold uppercase tracking-widest">Log</span>
             </button>
             <button class="nav-link flex flex-col items-center justify-center w-full h-full gap-1.5" data-target="view-history">
                 <i class="fa-solid fa-layer-group text-lg"></i>
-                <span class="text-[9px] font-semibold uppercase tracking-widest">History</span>
+                <span class="text-xs font-semibold uppercase tracking-widest">History</span>
             </button>
             <button class="nav-link flex flex-col items-center justify-center w-full h-full gap-1.5" data-target="view-progress">
                 <i class="fa-solid fa-chart-simple text-lg"></i>
-                <span class="text-[9px] font-semibold uppercase tracking-widest">Insights</span>
+                <span class="text-xs font-semibold uppercase tracking-widest">Insights</span>
             </button>
             <button class="nav-link flex flex-col items-center justify-center w-full h-full gap-1.5" data-target="view-flexibility">
                 <i class="fa-solid fa-wave-square text-lg"></i>
-                <span class="text-[9px] font-semibold uppercase tracking-widest">Mobility</span>
+                <span class="text-xs font-semibold uppercase tracking-widest">Mobility</span>
             </button>
         </div>
     </nav>
