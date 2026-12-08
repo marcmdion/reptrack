@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daysUntilDate, raceCard } from './race.js';
+import { getLocalDateId } from './utils.js';
 
 describe('daysUntilDate', () => {
   it('counts local calendar days, including across a month', () => {
@@ -23,6 +24,13 @@ describe('raceCard', () => {
   it('shows the card on race day and hides it the day after', () => {
     expect(raceCard('2026-12-13')?.text).toBe('Canterbury Half Marathon · Sun 13 Dec 2026 · 0 days to go');
     expect(raceCard('2026-12-14')).toBeNull();
+  });
+
+  it('follows the local calendar day across midnight, not a UTC instant', () => {
+    const raceMorning = getLocalDateId(new Date(2026, 11, 13, 0, 5));
+    const nightBefore = getLocalDateId(new Date(2026, 11, 12, 23, 55));
+    expect(raceCard(raceMorning)?.days).toBe(0);
+    expect(raceCard(nightBefore)?.days).toBe(1);
   });
 
   it('saves the legs tip for race week', () => {

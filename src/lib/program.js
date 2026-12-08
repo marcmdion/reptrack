@@ -257,3 +257,10 @@ export function weightStep(item, currentWeight, direction = 1) {
 export function stepWeight(item, currentWeight, direction) {
   return bumpWeight(item, currentWeight, direction);
 }
+
+/** Smallest load change for this equipment at this weight. Dumbbells are 1kg under 10kg. */
+export function loadIncrement(equip, weight) {
+  if (equip === 'dumbbell') return Number(weight) >= DUMBBELL_HEAVY_START ? DUMBBELL_HEAVY_STEP : 1;
+  if (equip === 'heavy') return EQUIP.heavy.step;
+  return EQUIP[equip]?.step || EQUIP.heavy.step;
+}

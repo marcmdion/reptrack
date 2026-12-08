@@ -7,22 +7,22 @@ import {
   syncRestAlarmToServiceWorker,
 } from '../lib/restAlarmSw.js';
 import { armSoftBeep, confirmSoftBeep, disarmSoftBeep } from '../lib/softBeep.js';
-import { shouldStartPreset } from '../lib/restControl.js';
+import { resumeRest, shouldStartPreset } from '../lib/restControl.js';
 import { timerRemainingSeconds } from '../lib/utils.js';
 import { ensureChartReady } from './chart.js';
 
 async function maybeNotifyRestComplete() {
   if (!restNotificationsEnabled()) return;
-  const options = {
-    body: 'Ready for your next set',
-    tag: 'reptrack-rest',
-    renotify: true,
-    silent: true,
-  };
+  if (document.visibilityState === 'visible') return;
   try {
     const reg = await navigator.serviceWorker?.ready;
-    if (reg) await reg.showNotification('Rest complete', options);
-    else new Notification('Rest complete', options);
+    if (reg?.active) return;
+    new Notification('Rest complete', {
+      body: 'Ready for your next set',
+      tag: 'reptrack-rest',
+      renotify: true,
+      silent: true,
+    });
   } catch {
     // Notifications unavailable
   }
@@ -45,7 +45,26 @@ let restTotalSeconds = 0;
 let wallRestTimeout = null;
 let finishHide = null;
 let pointerDownOnStop = false;
+let restAnnounced = null;
 const FINISH_MS = 4000;
+const REST_KEY = 'reptrack-rest';
+
+function readSavedRest() {
+  try {
+    return JSON.parse(localStorage.getItem(REST_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedRest(value) {
+  try {
+    if (!value) localStorage.removeItem(REST_KEY);
+    else localStorage.setItem(REST_KEY, JSON.stringify(value));
+  } catch {
+    // Private mode can reject storage. The in-memory timer still runs.
+  }
+}
 
 function clearRestWallClock() {
   if (wallRestTimeout != null) {
@@ -56,6 +75,13 @@ function clearRestWallClock() {
 
 function clockText(seconds) {
   return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
+}
+
+function announceRest(text) {
+  if (restAnnounced === text) return;
+  restAnnounced = text;
+  const live = document.getElementById('rest-bar-live');
+  if (live) live.textContent = text;
 }
 
 function setRestBar(mode, seconds = 0) {
@@ -70,6 +96,8 @@ function setRestBar(mode, seconds = 0) {
   document.body.classList.toggle('rest-open', show);
   if (label) label.textContent = mode === 'done' ? 'Go' : 'Rest';
   if (time) time.textContent = clockText(seconds);
+  if (mode === 'done') announceRest('Rest complete');
+  else announceRest('');
   if (progress) {
     const fraction = mode === 'running' && restTotalSeconds
       ? Math.max(0, Math.min(1, seconds / restTotalSeconds))
@@ -97,6 +125,11 @@ function onRTTick() {
   if (restRunning && timerRemainingSeconds(rEndsAt) <= 0) completeRestTimer();
 }
 
+function scheduleWall() {
+  clearRestWallClock();
+  wallRestTimeout = setTimeout(completeRestTimer, Math.max(0, rEndsAt - Date.now()));
+}
+
 function completeRestTimer() {
   if (!restRunning) return;
   restRunning = false;
@@ -121,6 +154,7 @@ export function showRestCompleteFlash() {
   finishHide = setTimeout(() => {
     finishHide = null;
     if (!restRunning) {
+      writeSavedRest(null);
       setRestBar('hidden');
       const display = document.getElementById('timer-display');
       if (display) display.className = 'text-xl font-mono text-muted';
@@ -129,8 +163,9 @@ export function showRestCompleteFlash() {
 }
 
 /** Start a rest from a preset or from logging a set. Does not go through a button click. */
-export function startRest(seconds) {
-  const n = Number(seconds);
+export function startRest(seconds, resume) {
+  const resumed = resume && Number.isFinite(resume.endsAt) ? resume : null;
+  const n = resumed ? timerRemainingSeconds(resumed.endsAt) : Number(seconds);
   if (!Number.isFinite(n) || n <= 0) return;
   clearInterval(rT);
   clearRestWallClock();
@@ -142,13 +177,13 @@ export function startRest(seconds) {
   disarmSoftBeep();
   void cancelRestAlarmInServiceWorker();
 
-  restTotalSeconds = n;
-  rEndsAt = Date.now() + n * 1000;
+  restTotalSeconds = resumed && resumed.totalSeconds > 0 ? resumed.totalSeconds : n;
+  rEndsAt = resumed ? resumed.endsAt : Date.now() + n * 1000;
   restRunning = true;
+  writeSavedRest({ endsAt: rEndsAt, totalSeconds: restTotalSeconds });
 
   armSoftBeep();
-  clearRestWallClock();
-  wallRestTimeout = setTimeout(completeRestTimer, Math.max(0, rEndsAt - Date.now()));
+  scheduleWall();
   void syncRestAlarmToServiceWorker(rEndsAt);
 
   updateRT();
@@ -166,6 +201,7 @@ export function stopRest() {
     finishHide = null;
   }
   rEndsAt = 0;
+  writeSavedRest(null);
   disarmSoftBeep();
   void cancelRestAlarmInServiceWorker();
   setRestBar('hidden');
@@ -175,8 +211,12 @@ export function stopRest() {
 export function initNavigation() {
   document.querySelectorAll('.nav-link').forEach((link) => {
     link.addEventListener('click', async () => {
-      document.querySelectorAll('.nav-link').forEach((l) => l.classList.remove('active'));
+      document.querySelectorAll('.nav-link').forEach((l) => {
+        l.classList.remove('active');
+        l.removeAttribute('aria-current');
+      });
       link.classList.add('active');
+      link.setAttribute('aria-current', 'page');
       document.querySelectorAll('.view-section').forEach((v) => {
         v.classList.add('hidden');
         v.classList.remove('animate-fade-in');
@@ -228,9 +268,20 @@ export function initNavigation() {
     pointerDownOnStop = false;
   });
 
-  document.addEventListener('visibilitychange', () => {
-    if (restRunning && document.visibilityState === 'visible') onRTTick();
-  });
+  const onForeground = () => {
+    if (document.visibilityState === 'hidden' || !restRunning) return;
+    scheduleWall();
+    onRTTick();
+  };
+  document.addEventListener('visibilitychange', onForeground);
+  window.addEventListener('pageshow', onForeground);
+
+  const saved = resumeRest(readSavedRest());
+  if (saved.action === 'resume') startRest(0, saved);
+  else if (saved.action === 'done') {
+    writeSavedRest(null);
+    showRestCompleteFlash();
+  } else writeSavedRest(null);
 
   updateRestNotifyUi();
 }

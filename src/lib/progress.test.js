@@ -26,6 +26,13 @@ describe('progressLine', () => {
   it('keeps bodyweight as a same-load line', () => {
     expect(progressLine({ weight: 'BW', reps: [10, 10] }, 'BW'))
       .toBe('Last BW · 10/10 → Today BW =');
+    expect(progressLine({ weight: 'bw', reps: [8] }, 'bw'))
+      .toBe('Last BW · 8 → Today BW =');
+  });
+
+  it('reads a numeric string the same as a number', () => {
+    expect(progressLine({ weight: '60', reps: [10] }, '62.5'))
+      .toBe('Last 60kg · 10 → Today 62.5kg ↑');
   });
 });
 
@@ -48,5 +55,10 @@ describe('isPersonalRecord', () => {
     expect(isPersonalRecord({ weight: 'BW', reps: 12 }, [prior])).toBe(false);
     expect(isPersonalRecord({ weight: 100, reps: 10, cardio: true }, [prior])).toBe(false);
     expect(isPersonalRecord({ weight: 40, reps: 10 }, [])).toBe(false);
+    expect(isPersonalRecord({ weight: 'bw', reps: 12 }, [prior])).toBe(false);
+    expect(isPersonalRecord({ weight: '62.5', reps: '8' }, [{ weight: '60', reps: '10' }])).toBe(true);
+    // Stored cardio is minutes in the weight field and zero reps, with no cardio flag.
+    expect(isPersonalRecord({ weight: 30, reps: 0 }, [{ weight: 20, reps: 10 }])).toBe(false);
+    expect(isPersonalRecord({ weight: 70, reps: 5 }, [{ weight: 100, reps: 0 }, prior])).toBe(true);
   });
 });

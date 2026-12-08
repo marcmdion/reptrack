@@ -1,7 +1,11 @@
 /** One line comparing the last session to today's load, so the two can't disagree. */
 
+function isBodyWeight(weight) {
+  return String(weight ?? '').trim().toUpperCase() === 'BW';
+}
+
 export function formatProgressLoad(weight, each = false) {
-  if (weight === 'BW') return 'BW';
+  if (isBodyWeight(weight)) return 'BW';
   const n = Number(weight);
   if (!Number.isFinite(n)) return String(weight ?? '');
   const num = Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -10,7 +14,7 @@ export function formatProgressLoad(weight, each = false) {
 
 /** ↑ heavier than last, ↓ lighter, = same load. Bodyweight is always =. */
 export function loadArrow(lastWeight, todayWeight) {
-  if (lastWeight === 'BW' || todayWeight === 'BW') return '=';
+  if (isBodyWeight(lastWeight) || isBodyWeight(todayWeight)) return '=';
   const last = Number(lastWeight);
   const today = Number(todayWeight);
   if (!Number.isFinite(last) || !Number.isFinite(today)) return '=';
@@ -27,7 +31,7 @@ export function loadArrow(lastWeight, todayWeight) {
 export function progressLine(last, todayWeight, { each = false } = {}) {
   if (!last?.reps?.length) return '';
   const weights = last.weights?.length ? last.weights : [last.weight];
-  const bodyweight = weights.some((w) => w === 'BW') || todayWeight === 'BW';
+  const bodyweight = weights.some(isBodyWeight) || isBodyWeight(todayWeight);
   const uniform = weights.every((w) => w === weights[0] || Number(w) === Number(weights[0]));
   const lastLoad = bodyweight || uniform
     ? formatProgressLoad(weights[0], each)
@@ -40,12 +44,12 @@ export function progressLine(last, todayWeight, { each = false } = {}) {
   return `Last ${lastLoad} · ${last.reps.join('/')} → Today ${formatProgressLoad(bodyweight ? 'BW' : todayWeight, each)} ${arrow}`;
 }
 
-/** Epley estimate. Null for bodyweight or a non-numeric load. */
+/** Epley estimate. Null for bodyweight, a non-numeric load, or a set with no reps. */
 export function estimated1rm(weight, reps) {
-  if (weight === 'BW') return null;
+  if (isBodyWeight(weight)) return null;
   const w = Number(weight);
   const r = Number(reps);
-  if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(r) || r < 0) return null;
+  if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(r) || r < 1) return null;
   return w * (1 + r / 30);
 }
 
@@ -54,12 +58,12 @@ export function estimated1rm(weight, reps) {
  * The first log of an exercise is not a PR. Bodyweight and cardio never are.
  */
 export function isPersonalRecord(set, priorSets) {
-  if (!set || set.cardio || set.weight === 'BW') return false;
+  if (!set || set.cardio || isBodyWeight(set.weight)) return false;
   const weight = Number(set.weight);
   const estimate = estimated1rm(set.weight, set.reps);
   if (!Number.isFinite(weight) || weight <= 0 || estimate == null) return false;
   const priors = (priorSets || []).filter((p) => {
-    if (!p || p === set || p.cardio || p.weight === 'BW') return false;
+    if (!p || p === set || p.cardio || isBodyWeight(p.weight)) return false;
     const w = Number(p.weight);
     return Number.isFinite(w) && w > 0 && estimated1rm(p.weight, p.reps) != null;
   });

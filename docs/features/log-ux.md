@@ -9,3 +9,5 @@ A second tap on a set opens the editor instead of quietly lowering the reps. The
 The week strip treats Sunday as rest. A week is complete when the planned sessions are logged, so a quiet Sunday does not break the streak. The Canterbury Half Marathon card is one constant in `src/lib/race.js`.
 
 Logging still uses the same Firestore documents. The local cache is only so a set can be saved if the gym wifi drops; if IndexedDB is unavailable the SDK falls back to memory.
+
+If the phone closes mid-rest, the countdown is still there when Log opens again. The green bar is the finish cue while the app is on screen. The silent notification only fires when Log is in the background. A new deploy is picked up the next time he opens the app and he is not mid-rest.

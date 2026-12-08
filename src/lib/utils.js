@@ -62,7 +62,7 @@ export function setButtonLoading(button, isLoading, loadingText = 'Saving...') {
 export function showToast(msg, isError = false, action) {
   const host = document.getElementById('toast-root');
   const div = document.createElement('div');
-  div.className = `${host ? '' : 'fixed left-1/2 -translate-x-1/2 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))]'} pointer-events-auto min-h-11 px-4 rounded-full text-sm font-bold shadow-2xl z-[100] animate-fade-in flex items-center ${isError ? 'bg-red-500 text-white' : 'bg-accent text-on-accent'}`;
+  div.className = `${host ? 'relative' : 'fixed left-1/2 -translate-x-1/2 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))]'} pointer-events-auto min-h-11 px-4 rounded-full text-sm font-bold shadow-2xl z-[100] animate-fade-in flex items-center ${isError ? 'bg-red-500 text-white' : 'bg-accent text-on-accent'}`;
   const message = document.createElement('span');
   message.setAttribute('role', isError ? 'alert' : 'status');
   message.textContent = msg;

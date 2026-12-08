@@ -246,27 +246,35 @@ function renderManagerList() {
     controls.className = 'flex gap-3 items-center shrink-0';
 
     const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.setAttribute('aria-label', `Move ${ex} up`);
     upBtn.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
-    upBtn.className = `text-muted hover:text-fg transition ${index === 0 ? 'opacity-30 cursor-not-allowed' : ''}`;
+    upBtn.className = `min-h-11 min-w-11 text-muted hover:text-fg transition ${index === 0 ? 'opacity-30 cursor-not-allowed' : ''}`;
     upBtn.onclick = () => {
       if (index > 0) moveExercise(index, -1);
     };
 
     const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.setAttribute('aria-label', `Move ${ex} down`);
     downBtn.innerHTML = '<i class="fa-solid fa-arrow-down"></i>';
-    downBtn.className = `text-muted hover:text-fg transition ${index === state.availableExercises.length - 1 ? 'opacity-30 cursor-not-allowed' : ''}`;
+    downBtn.className = `min-h-11 min-w-11 text-muted hover:text-fg transition ${index === state.availableExercises.length - 1 ? 'opacity-30 cursor-not-allowed' : ''}`;
     downBtn.onclick = () => {
       if (index < state.availableExercises.length - 1) moveExercise(index, 1);
     };
 
     const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.setAttribute('aria-label', `Rename ${ex}`);
     renameBtn.innerHTML = '<i class="fa-solid fa-pen text-xs"></i>';
     renameBtn.className =
-      'w-6 h-6 rounded-full bg-input text-fg hover:bg-raised transition flex items-center justify-center ml-2';
+      'min-h-11 min-w-11 rounded-full bg-input text-fg hover:bg-raised transition flex items-center justify-center ml-2';
 
     const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.setAttribute('aria-label', `Remove ${ex}`);
     delBtn.innerHTML = '<i class="fa-solid fa-times"></i>';
-    delBtn.className = 'text-red-500/70 hover:text-red-400 transition ml-1';
+    delBtn.className = 'min-h-11 min-w-11 text-red-500/70 hover:text-red-400 transition ml-1';
     delBtn.onclick = () => removeExerciseFromList(ex);
 
     renameBtn.onclick = () => {
@@ -281,6 +289,7 @@ function renderManagerList() {
       input.focus();
 
       renameBtn.innerHTML = '<i class="fa-solid fa-check text-accent"></i>';
+      renameBtn.setAttribute('aria-label', `Save ${ex}`);
       const saveChange = async () => {
         if (input.value && input.value !== ex) await performRename(ex, input.value);
         else renderManagerList();
