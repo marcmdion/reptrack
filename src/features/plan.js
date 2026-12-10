@@ -6,7 +6,6 @@ import { detrainPlan, rampLine, welcomeLine } from '../lib/detraining.js';
 import { createHoldRepeat } from '../lib/holdRepeat.js';
 import { isPersonalRecord, progressLine } from '../lib/progress.js';
 import { raceCard } from '../lib/race.js';
-import { isTrainingWeekComplete, trainingWeekStreak, weekDateIds } from '../lib/week.js';
 import { cardioExercises } from '../lib/constants.js';
 import {
   PROGRAM_ID,
@@ -26,7 +25,6 @@ import { getSelectedLogDateId, saveSessionName } from './sessions.js';
 
 const REST_SECONDS = 90;
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const WEEK_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DETRAIN_DISMISS_KEY = 'reptrack-detrain-dismiss';
 
 function readDismissed() {
@@ -537,67 +535,13 @@ function renderStartDateEditor(container) {
 
 let showStartEditor = false;
 
-function dayFlags(id, todayId) {
-  const rest = dayKeyForDate(id) === 'rest';
-  const done = !!(state.sessionsCache[id] || state.workoutsCache.some((w) => dateIdOf(w) === id));
-  const upcoming = id > todayId || (id === todayId && !done);
-  return { rest, done, upcoming };
-}
-
-function streakWeeks(todayId) {
-  const weeks = [];
-  let anchor = weekDateIds(todayId)[0];
-  for (let i = 0; i < 12; i++) {
-    const ids = weekDateIds(anchor);
-    weeks.push(ids.map((id) => dayFlags(id, todayId)));
-    const [y, m, d] = ids[0].split('-').map(Number);
-    anchor = getLocalDateId(new Date(y, m - 1, d - 7));
-  }
-  return weeks;
-}
-
-function renderWeekAndRace() {
-  const strip = document.getElementById('week-strip');
+function renderRace() {
   const raceEl = document.getElementById('race-card');
-  if (!strip || !raceEl) return;
-  strip.replaceChildren();
+  if (!raceEl) return;
   raceEl.replaceChildren();
   if (!state.currentUser) return;
 
-  const todayId = getLocalDateId();
-  const ids = weekDateIds(getSelectedLogDateId());
-  const days = ids.map((id) => dayFlags(id, todayId));
-  const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const row = el('div', 'grid grid-cols-7 gap-1');
-  row.setAttribute('role', 'list');
-  row.setAttribute('aria-label', 'This week');
-  days.forEach((day, i) => {
-    const today = ids[i] === todayId;
-    const cell = el('div', `flex flex-col items-center justify-center min-h-11 rounded-xl text-xs font-semibold ${
-      today ? 'ring-2 ring-accent ' : ''
-    }${day.done ? 'bg-accent/15 text-fg' : 'text-muted'}`);
-    cell.setAttribute('role', 'listitem');
-    const stateLabel = day.rest && !day.done ? 'rest' : day.done ? 'done' : 'open';
-    cell.setAttribute('aria-label', `${WEEK_NAMES[i]}${today ? ', today' : ''}, ${stateLabel}`);
-    const letter = el('span', today ? 'underline decoration-2 underline-offset-2' : '', letters[i]);
-    letter.setAttribute('aria-hidden', 'true');
-    cell.append(letter);
-    const mark = day.rest && !day.done
-      ? el('span', 'font-medium text-muted', 'Rest')
-      : el('span', day.done ? 'text-accent leading-none' : 'text-muted leading-none', day.done ? '●' : '·');
-    mark.setAttribute('aria-hidden', 'true');
-    cell.append(mark);
-    row.append(cell);
-  });
-  strip.append(row);
-
-  const note = el('div', 'flex items-center justify-between mt-1');
-  if (isTrainingWeekComplete(days)) note.append(el('span', 'text-xs font-semibold text-accent', 'Week done'));
-  const streak = trainingWeekStreak(streakWeeks(todayId));
-  if (streak >= 2) note.append(el('span', 'text-xs text-muted ml-auto', `${streak}-week streak`));
-  if (note.childNodes.length) strip.append(note);
-
-  const card = raceCard(todayId);
+  const card = raceCard(getLocalDateId());
   if (!card) return;
   const box = el('div', 'rounded-2xl border border-line bg-surface px-3 py-2');
   box.append(el('p', 'text-xs text-fg leading-snug', card.text));
@@ -611,7 +555,7 @@ export function primePlan(dateId) {
 }
 
 export function renderPlan() {
-  renderWeekAndRace();
+  renderRace();
   const container = document.getElementById('plan-body');
   const titleEl = document.getElementById('plan-title');
   const weekEl = document.getElementById('plan-week');
