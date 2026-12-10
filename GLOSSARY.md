@@ -8,6 +8,4 @@ Minimalist workout logger for exercises, body weight, and mobility.
 
 **Detraining**: time away from a lift. Log counts local days since that lift was last trained. From 14 days it can suggest a lighter next-set weight. Apply only changes that pre-fill. Dismiss leaves the normal weight. Logged sets are not edited. While today's weight is still under the pre-break weight, Log hints to add about 5–10% next time.
 
-**Training week**: Monday through Sunday. The week is complete when every planned session is logged. Sunday is a rest day, so leaving it empty does not break a streak.
-
 **Race week**: the seven days ending on race day. The race card shows a "keep legs fresh" tip then, and hides after race day.

@@ -6,7 +6,7 @@ The rest countdown sits in a bar above the bottom nav so it stays visible while 
 
 A second tap on a set opens the editor instead of quietly lowering the reps. The weight stepper changes the next set only, and it repeats while held. Last time and today are one line (`Last 62.5kg · 10/10/9 → Today 65kg ↑`) so a reason tag cannot contradict the numbers. A PR badge means the set beat his best load or estimated 1RM (`weight × (1 + reps / 30)`), not bodyweight or cardio.
 
-The week strip treats Sunday as rest. A week is complete when the planned sessions are logged, so a quiet Sunday does not break the streak. The Canterbury Half Marathon card is one constant in `src/lib/race.js`.
+The Canterbury Half Marathon card is one constant in `src/lib/race.js`. It sits at the top of Log.
 
 Logging still uses the same Firestore documents. The local cache is only so a set can be saved if the gym wifi drops; if IndexedDB is unavailable the SDK falls back to memory.
 
