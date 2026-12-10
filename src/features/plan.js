@@ -5,7 +5,6 @@ import { getLocalDateId, showToast } from '../lib/utils.js';
 import { detrainPlan, rampLine, welcomeLine } from '../lib/detraining.js';
 import { createHoldRepeat } from '../lib/holdRepeat.js';
 import { isPersonalRecord, progressLine } from '../lib/progress.js';
-import { raceCard } from '../lib/race.js';
 import { cardioExercises } from '../lib/constants.js';
 import {
   PROGRAM_ID,
@@ -535,27 +534,12 @@ function renderStartDateEditor(container) {
 
 let showStartEditor = false;
 
-function renderRace() {
-  const raceEl = document.getElementById('race-card');
-  if (!raceEl) return;
-  raceEl.replaceChildren();
-  if (!state.currentUser) return;
-
-  const card = raceCard(getLocalDateId());
-  if (!card) return;
-  const box = el('div', 'rounded-2xl border border-line bg-surface px-3 py-2');
-  box.append(el('p', 'text-xs text-fg leading-snug', card.text));
-  if (card.tip) box.append(el('p', 'text-xs text-muted mt-1', card.tip));
-  raceEl.append(box);
-}
-
 export function primePlan(dateId) {
   startDateId = dateId;
   renderPlan();
 }
 
 export function renderPlan() {
-  renderRace();
   const container = document.getElementById('plan-body');
   const titleEl = document.getElementById('plan-title');
   const weekEl = document.getElementById('plan-week');
