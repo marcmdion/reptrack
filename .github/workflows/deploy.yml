@@ -35,16 +35,9 @@ jobs:
         run: npm run build
 
       - name: Publish built site to docs/
-        run: |
-          mkdir -p /tmp/reptrack-docs-keep
-          cp docs/LESSONS.md /tmp/reptrack-docs-keep/LESSONS.md 2>/dev/null || true
-          if [ -d docs/features ]; then cp -a docs/features /tmp/reptrack-docs-keep/features; fi
-          rm -rf docs
-          cp -r dist docs
-          touch docs/.nojekyll
-          # The publish step replaces docs/ with the build. Keep notes that are not part of the Vite build.
-          if [ -f /tmp/reptrack-docs-keep/LESSONS.md ]; then cp /tmp/reptrack-docs-keep/LESSONS.md docs/LESSONS.md; fi
-          if [ -d /tmp/reptrack-docs-keep/features ]; then cp -a /tmp/reptrack-docs-keep/features docs/features; fi
+        # Replaces the old build in docs/ but keeps notes (Markdown files and .gitkeep),
+        # such as LESSONS.md, features/ and adr/. See scripts/publish-docs.mjs.
+        run: node scripts/publish-docs.mjs dist docs
 
       - name: Commit and push docs/
         run: |
