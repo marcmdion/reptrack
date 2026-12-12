@@ -12,7 +12,6 @@ export default defineConfig({
       includeAssets: ['pwa-icon.svg'],
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
-        globIgnores: ['**/graphify/**'],
       },
       manifest: {
         name: 'MD RepTrack',
