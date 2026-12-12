@@ -72,5 +72,5 @@ index.html          # App shell
 src/main.js         # Bootstrap
 src/features/       # Auth, logging, history, chart, etc.
 src/lib/            # Firebase, state, utilities
-docs/               # Built site (GitHub Pages)
+docs/               # Built site (GitHub Pages) plus notes; deploy keeps *.md and .gitkeep
 ```

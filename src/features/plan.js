@@ -7,6 +7,16 @@ import { createHoldRepeat } from '../lib/holdRepeat.js';
 import { isPersonalRecord, progressLine } from '../lib/progress.js';
 import { cardioExercises } from '../lib/constants.js';
 import {
+  formatKg,
+  logDate,
+  mergeTarget,
+  mondayFirstOrder,
+  progressSummary,
+  resolveDayKey,
+  setCircleKind,
+  shortDayLabel,
+} from '../lib/planView.js';
+import {
   PROGRAM_ID,
   dayKeyForDate,
   defaultStartDateId,
@@ -89,17 +99,7 @@ export async function loadProgramSettings() {
 }
 
 function currentDayKey(dateId) {
-  if (dayOverride?.dateId === dateId) return dayOverride.dayKey;
-  // If a program day was already logged on this date, show that one
-  const logged = state.workoutsCache.find((w) => w.program === PROGRAM_ID && dateIdOf(w) === dateId);
-  if (logged?.programDay) return logged.programDay;
-  return dayKeyForDate(dateId);
-}
-
-function formatKg(weight, each) {
-  if (weight === 'BW') return 'BW';
-  const n = Number(weight);
-  return `${Number.isInteger(n) ? n : n.toFixed(1)}kg${each ? ' ea' : ''}`;
+  return resolveDayKey(dateId, dayOverride, state.workoutsCache, dateIdOf);
 }
 
 function todaysDocs(dateId, exercise) {
@@ -114,17 +114,7 @@ function exerciseKey(dateId, exercise) {
 
 function targetFor(item, dateId, docs) {
   const computed = nextTarget(item, pastSessions(state.workoutsCache, item.name, dateId, dateIdOf));
-  const lastSet = docs.at(-1);
-  const recordedPlan = docs.findLast((set) => set.plannedWeight != null);
-  const savedWeight = recordedPlan?.plannedWeight ?? lastSet?.weight ?? computed.weight;
-  const weight = weightOverrides.get(exerciseKey(dateId, item.name)) ?? savedWeight;
-  return { ...computed, weight, savedWeight, reps: lastSet?.targetReps ?? computed.reps };
-}
-
-function logDate(dateId, offset) {
-  const [y, m, d] = dateId.split('-').map(Number);
-  // Noon like manual logs; tiny offset keeps sets in order
-  return new Date(y, m - 1, d, 12, 0, offset);
+  return mergeTarget(computed, docs, weightOverrides.get(exerciseKey(dateId, item.name)));
 }
 
 async function ensureSessionName(dateId, label) {
@@ -334,13 +324,14 @@ function setCircle(reps, targetReps, label) {
   btn.setAttribute('aria-label', label);
   const base =
     'w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold transition active:scale-95 select-none';
-  if (reps == null) {
+  const kind = setCircleKind(reps, targetReps);
+  if (kind === 'empty') {
     btn.className = `${base} bg-input border border-raised text-muted`;
-  } else if (reps === targetReps) {
+  } else if (kind === 'hit') {
     btn.className = `${base} bg-accent text-on-accent`;
     btn.innerHTML = '<i class="fa-solid fa-check"></i>';
   } else {
-    btn.className = `${base} ${reps > targetReps ? 'bg-accent text-on-accent' : 'bg-amber-500/20 border border-amber-500/50 text-warn'}`;
+    btn.className = `${base} ${kind === 'over' ? 'bg-accent text-on-accent' : 'bg-amber-500/20 border border-amber-500/50 text-warn'}`;
     btn.textContent = reps;
   }
   return btn;
@@ -491,8 +482,7 @@ function renderDayPicker(container, dateId, activeKey) {
   const picker = el('div', 'grid grid-cols-7 gap-1 mb-4');
   const naturalKey = dayKeyForDate(dateId);
   weekSchedule.forEach((key, dow) => {
-    // Show Monday first
-    const order = (dow + 6) % 7;
+    const order = mondayFirstOrder(dow);
     const btn = el('button', '', null);
     btn.type = 'button';
     btn.style.order = String(order);
@@ -502,7 +492,7 @@ function renderDayPicker(container, dateId, activeKey) {
       active ? 'bg-fg text-bg' : isNatural ? 'bg-input text-fg' : 'bg-surface text-subtle hover:text-fg'
     }`;
     btn.append(el('span', 'text-xs', DAY_LETTERS[dow]));
-    btn.append(el('span', 'opacity-70 normal-case', programDays[key].label.replace('Upper ', 'Up ').replace('Lower ', 'Lo ')));
+    btn.append(el('span', 'opacity-70 normal-case', shortDayLabel(programDays[key].label)));
     btn.onclick = () => {
       dayOverride = { dateId, dayKey: key };
       renderPlan();
@@ -590,8 +580,8 @@ export function renderPlan() {
   });
   container.append(list);
 
-  const finished = total > 0 && done >= total;
-  progress.append(el('span', finished ? 'text-accent' : 'text-subtle', finished ? 'Session complete' : `${done} / ${total} done`));
+  const summary = progressSummary(done, total);
+  progress.append(el('span', summary.finished ? 'text-accent' : 'text-subtle', summary.text));
   if (plan.items.some((item) => !item.cardio)) {
     progress.append(el('span', 'text-muted normal-case tracking-normal', 'Tap a completed set to edit.'));
   }

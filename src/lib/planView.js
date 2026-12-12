@@ -1,0 +1,64 @@
+// Pure helpers for the Today's Plan screen (src/features/plan.js).
+// No DOM, no Firebase, so they can be unit tested.
+import { PROGRAM_ID, dayKeyForDate } from './program.js';
+
+/** "35kg", "12.5kg ea", or "BW" for bodyweight. */
+export function formatKg(weight, each) {
+  if (weight === 'BW') return 'BW';
+  const n = Number(weight);
+  return `${Number.isInteger(n) ? n : n.toFixed(1)}kg${each ? ' ea' : ''}`;
+}
+
+/** Noon on the given day, like manual logs; the seconds offset keeps sets in order. */
+export function logDate(dateId, offset) {
+  const [y, m, d] = dateId.split('-').map(Number);
+  return new Date(y, m - 1, d, 12, 0, offset);
+}
+
+/**
+ * Which program day to show for a date: the day the user picked, else a
+ * program day already logged on that date, else the weekday's default.
+ */
+export function resolveDayKey(dateId, override, workouts, dateIdOf) {
+  if (override?.dateId === dateId) return override.dayKey;
+  const logged = workouts.find((w) => w.program === PROGRAM_ID && dateIdOf(w) === dateId);
+  if (logged?.programDay) return logged.programDay;
+  return dayKeyForDate(dateId);
+}
+
+/**
+ * Today's target for a lift. `computed` is the program's suggestion, `docs` are
+ * today's logged sets (in set order) and `override` is a weight picked with the
+ * steppers. Once a set is logged, its planned weight and reps win over the
+ * suggestion, so the target doesn't move mid-session.
+ */
+export function mergeTarget(computed, docs, override) {
+  const lastSet = docs.at(-1);
+  const recordedPlan = docs.findLast((set) => set.plannedWeight != null);
+  const savedWeight = recordedPlan?.plannedWeight ?? lastSet?.weight ?? computed.weight;
+  const weight = override ?? savedWeight;
+  return { ...computed, weight, savedWeight, reps: lastSet?.targetReps ?? computed.reps };
+}
+
+/** How a set circle looks: not logged, hit the target, beat it, or fell short. */
+export function setCircleKind(reps, targetReps) {
+  if (reps == null) return 'empty';
+  if (reps === targetReps) return 'hit';
+  return reps > targetReps ? 'over' : 'under';
+}
+
+/** Progress text above the list, e.g. "3 / 12 done" or "Session complete". */
+export function progressSummary(done, total) {
+  const finished = total > 0 && done >= total;
+  return { finished, text: finished ? 'Session complete' : `${done} / ${total} done` };
+}
+
+/** Short label for the day picker, e.g. "Upper A" -> "Up A". */
+export function shortDayLabel(label) {
+  return label.replace('Upper ', 'Up ').replace('Lower ', 'Lo ');
+}
+
+/** Grid position for a weekday (0 = Sunday) so Monday shows first. */
+export function mondayFirstOrder(dow) {
+  return (dow + 6) % 7;
+}
