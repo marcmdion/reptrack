@@ -9,11 +9,7 @@ clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-registerRoute(
-  new NavigationRoute(createHandlerBoundToURL('/reptrack/index.html'), {
-    denylist: [/^\/reptrack\/graphify(\/|$)/],
-  }),
-);
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/reptrack/index.html')));
 
 let restAlarmTimer = null;
 

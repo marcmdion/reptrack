@@ -2,6 +2,7 @@
 
 One line per entry. Breakages: `- YYYY-MM-DD: <what broke> | <what fixed it>`. Features: casual one-liner saying what shipped and roughly when.
 
+- Dec 2026: removed Graphify (the code map page and its deploy step).
 - Dec 2026: removed the Canterbury Half Marathon countdown from the top of Log.
 - Dec 2026: removed the Log week strip above the race card. Today's Plan already has the day row.
 - Dec 2026: shipped detraining suggestions — after a layoff, Log offers a lighter start weight you can apply or dismiss, and a note to climb back. See [detraining](features/detraining.md).
@@ -11,5 +12,4 @@ One line per entry. Breakages: `- YYYY-MM-DD: <what broke> | <what fixed it>`. F
 - 2026-10-29: Rest timer held a multi-minute media track that ducked podcasts for the whole rest | Play a brief end-only alert instead (#35)
 - 2026-10-26: Rest timer stalled when the app was backgrounded | Switch to wall-clock endsAt (#29)
 - 2026-10-17: Today's Plan stuck on loading while Firestore synced | Stop blocking the plan UI on sync (#23)
-- 2026-10-15: Graphify page 404'd because the service worker served the SPA shell | Denylist graphify from navigateFallback (#21/#22)
 - 2026-07-07: Live GitHub Pages site served raw unbuilt index.html | Publish Vite build output to docs/ (#4)
