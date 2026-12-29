@@ -2,6 +2,19 @@
 // No DOM, no Firebase, so they can be unit tested.
 import { PROGRAM_ID, dayKeyForDate } from './program.js';
 
+/**
+ * A weight typed on Log. Keeps values that are not on the equipment step
+ * (32 stays 32). Null when the text is not a usable load, so the previous
+ * weight can stay.
+ */
+export function typedWeight(raw) {
+  const text = String(raw ?? '').trim().replace(/kg$/i, '').trim();
+  if (!text) return null;
+  const n = Number(text);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 10) / 10;
+}
+
 /** "35kg", "12.5kg ea", or "BW" for bodyweight. */
 export function formatKg(weight, each) {
   if (weight === 'BW') return 'BW';
@@ -29,7 +42,7 @@ export function resolveDayKey(dateId, override, workouts, dateIdOf) {
 /**
  * Today's target for a lift. `computed` is the program's suggestion, `docs` are
  * today's logged sets (in set order) and `override` is a weight picked with the
- * steppers. Once a set is logged, its planned weight and reps win over the
+ * steppers or typed in. Once a set is logged, its planned weight and reps win over the
  * suggestion, so the target doesn't move mid-session.
  */
 export function mergeTarget(computed, docs, override) {

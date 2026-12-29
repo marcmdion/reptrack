@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PROGRAM_ID, programDays, weekSchedule } from './program.js';
+import { detrainPlan } from './detraining.js';
+import { PROGRAM_ID, programDays, stepWeight, weekSchedule } from './program.js';
 import {
   formatKg,
   logDate,
@@ -9,6 +10,7 @@ import {
   resolveDayKey,
   setCircleKind,
   shortDayLabel,
+  typedWeight,
 } from './planView.js';
 
 const dateIdOf = (w) => w.dateId;
@@ -109,6 +111,53 @@ describe('mergeTarget', () => {
 
   it('treats a zero stepper weight as a real choice', () => {
     expect(mergeTarget(computed, [], 0).weight).toBe(0);
+  });
+});
+
+describe('typedWeight', () => {
+  it('keeps 32kg and other loads that are not on the equipment step', () => {
+    expect(typedWeight('32')).toBe(32);
+    expect(typedWeight('32.0')).toBe(32);
+    expect(typedWeight(' 32kg ')).toBe(32);
+    expect(typedWeight('31.3')).toBe(31.3);
+  });
+
+  it('rejects empty or nonsense so the previous weight can stay', () => {
+    expect(typedWeight('')).toBeNull();
+    expect(typedWeight('kg')).toBeNull();
+    expect(typedWeight('-4')).toBeNull();
+  });
+});
+
+describe('welcome-back then log 32kg', () => {
+  const hack = { name: 'Hack Squat', start: 50, equip: 'heavy' };
+  const computed = { weight: 70, reps: 10, sets: 3 };
+
+  it('applies the lighter start, then logs a typed 32kg instead of the nearest step', () => {
+    const advice = detrainPlan({
+      exercise: 'Hack Squat',
+      beforeDateId: '2026-12-30',
+      todayWeight: 65,
+      equip: 'heavy',
+      logs: [{ exercise: 'Hack Squat', dateId: '2026-11-25', weight: 65 }],
+    });
+    expect(advice.suggest).toBe(52.5);
+
+    const applied = mergeTarget(computed, [], advice.suggest);
+    expect(applied.weight).toBe(52.5);
+
+    // Heavy kit steps +5 / −2.5, so 32 is not reachable from 52.5 with the buttons.
+    let stepped = applied.weight;
+    const reachable = new Set();
+    for (let i = 0; i < 20; i++) {
+      reachable.add(stepped);
+      stepped = stepWeight(hack, stepped, -1);
+    }
+    expect(reachable.has(32)).toBe(false);
+
+    const typed = typedWeight('32');
+    const logged = mergeTarget(computed, [], typed);
+    expect(logged.weight).toBe(32);
   });
 });
 
