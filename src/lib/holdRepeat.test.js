@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHoldRepeat } from './holdRepeat.js';
+import { createHoldRepeat, holdSchedule } from './holdRepeat.js';
 
 function manualSchedule() {
   let id = 0;
@@ -59,5 +59,23 @@ describe('createHoldRepeat', () => {
     expect(ticks).toBe(1);
     expect(hold.holding).toBe(false);
     expect(clock.timers.size).toBe(0);
+  });
+
+  it('lets a second tap start and stop after the first tap releases', () => {
+    const original = globalThis.clearTimeout;
+    globalThis.clearTimeout = function browserClearTimeout(id) {
+      if (this != null && this !== globalThis) throw new TypeError('Illegal invocation');
+      return original(id);
+    };
+    try {
+      const hold = createHoldRepeat(holdSchedule);
+      hold.start(() => {});
+      expect(() => hold.stop()).not.toThrow();
+      hold.start(() => {});
+      expect(() => hold.stop()).not.toThrow();
+      expect(hold.holding).toBe(false);
+    } finally {
+      globalThis.clearTimeout = original;
+    }
   });
 });
