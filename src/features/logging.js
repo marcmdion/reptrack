@@ -3,7 +3,7 @@ import { db } from '../lib/firebase.js';
 import { cardioExercises } from '../lib/constants.js';
 import { state } from '../lib/state.js';
 import { normalizeExerciseName, workoutsForExercise } from '../lib/exerciseNames.js';
-import { getLocalDateId, setButtonLoading, showToast } from '../lib/utils.js';
+import { getLocalDateId, rolledLogDateId, setButtonLoading, showToast } from '../lib/utils.js';
 
 function syncDateWarningBanner() {
   const dateInput = document.getElementById('input-date');
@@ -136,6 +136,22 @@ export function initLogging() {
   if (dateInput && !dateInput.value) dateInput.value = getLocalDateId();
   dateInput?.addEventListener('change', syncDateWarningBanner);
   syncDateWarningBanner();
+
+  let seenTodayId = getLocalDateId();
+  const rollIfNewDay = () => {
+    if (!dateInput) return;
+    const todayId = getLocalDateId();
+    const next = rolledLogDateId(dateInput.value, seenTodayId, todayId);
+    seenTodayId = todayId;
+    if (next !== dateInput.value) {
+      dateInput.value = next;
+      dateInput.dispatchEvent(new Event('change'));
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') rollIfNewDay();
+  });
+  window.addEventListener('pageshow', rollIfNewDay);
 
   const submitBtn = document.getElementById('log-submit-btn');
 

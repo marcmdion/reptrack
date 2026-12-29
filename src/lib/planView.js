@@ -75,3 +75,12 @@ export function shortDayLabel(label) {
 export function mondayFirstOrder(dow) {
   return (dow + 6) % 7;
 }
+
+/**
+ * Undo is allowed before the snapshot arrives, and while the set still
+ * matches what was logged. An edit in between keeps the edited set.
+ */
+export function canUndoLoggedSet(logged, expected) {
+  if (!logged) return true;
+  return logged.weight === expected.weight && logged.reps === expected.reps;
+}

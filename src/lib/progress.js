@@ -1,7 +1,17 @@
 /** One line comparing the last session to today's load, so the two can't disagree. */
 
+import { getLocalDateId } from './utils.js';
+
 function isBodyWeight(weight) {
   return String(weight ?? '').trim().toUpperCase() === 'BW';
+}
+
+function dayOf(set) {
+  if (set?.dateId) return set.dateId;
+  const stamp = set?.timestamp;
+  if (!stamp) return null;
+  const date = typeof stamp.toDate === 'function' ? stamp.toDate() : stamp;
+  return date instanceof Date ? getLocalDateId(date) : null;
 }
 
 export function formatProgressLoad(weight, each = false) {
@@ -68,6 +78,12 @@ export function isPersonalRecord(set, priorSets) {
     return Number.isFinite(w) && w > 0 && estimated1rm(p.weight, p.reps) != null;
   });
   if (!priors.length) return false;
+  const setDay = dayOf(set);
+  if (setDay) {
+    const dated = priors.filter((p) => dayOf(p));
+    // First calendar day of an exercise: later sets that day are not PRs.
+    if (dated.length && dated.every((p) => dayOf(p) === setDay)) return false;
+  }
   const bestLoad = Math.max(...priors.map((p) => Number(p.weight)));
   const bestEstimate = Math.max(...priors.map((p) => estimated1rm(p.weight, p.reps)));
   return weight > bestLoad || estimate > bestEstimate;

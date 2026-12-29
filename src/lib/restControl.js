@@ -29,3 +29,13 @@ export function resumeRest(saved, now = Date.now(), finishMs = 4000) {
 export function shouldShowRestNotification(clients) {
   return !(clients || []).some((client) => client?.visibilityState === 'visible');
 }
+
+/** Apply a rest another tab wrote to localStorage. */
+export function restFromStorageEvent(raw, now = Date.now()) {
+  if (raw == null || raw === '') return { action: 'clear' };
+  try {
+    return resumeRest(JSON.parse(raw), now);
+  } catch {
+    return { action: 'clear' };
+  }
+}

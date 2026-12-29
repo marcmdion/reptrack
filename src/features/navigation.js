@@ -7,7 +7,7 @@ import {
   syncRestAlarmToServiceWorker,
 } from '../lib/restAlarmSw.js';
 import { armSoftBeep, confirmSoftBeep, disarmSoftBeep } from '../lib/softBeep.js';
-import { resumeRest, shouldStartPreset } from '../lib/restControl.js';
+import { restFromStorageEvent, resumeRest, shouldStartPreset } from '../lib/restControl.js';
 import { timerRemainingSeconds } from '../lib/utils.js';
 import { ensureChartReady } from './chart.js';
 
@@ -276,12 +276,23 @@ export function initNavigation() {
   document.addEventListener('visibilitychange', onForeground);
   window.addEventListener('pageshow', onForeground);
 
-  const saved = resumeRest(readSavedRest());
+  applySavedRest(resumeRest(readSavedRest()));
+
+  window.addEventListener('storage', (event) => {
+    if (event.key !== REST_KEY) return;
+    applySavedRest(restFromStorageEvent(event.newValue));
+  });
+
+  updateRestNotifyUi();
+}
+
+function applySavedRest(saved) {
   if (saved.action === 'resume') startRest(0, saved);
   else if (saved.action === 'done') {
     writeSavedRest(null);
     showRestCompleteFlash();
-  } else writeSavedRest(null);
-
-  updateRestNotifyUi();
+  } else {
+    if (restRunning || finishHide) stopRest();
+    else writeSavedRest(null);
+  }
 }

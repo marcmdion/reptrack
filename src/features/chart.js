@@ -1,8 +1,11 @@
 import { cardioExercises, chartColors } from '../lib/constants.js';
+import { chartDateIds, chartDateLabel, chartSpansYears, exerciseSelectKey, shouldRebuildExerciseSelect } from '../lib/chartView.js';
 import { normalizeExerciseName, uniqueCanonicalExerciseNames, workoutsForExercise } from '../lib/exerciseNames.js';
+import { getLocalDateId } from '../lib/utils.js';
 import { state } from '../lib/state.js';
 
 let chartSelectWired = false;
+let chartSelectKey = '';
 
 // Read a theme color from CSS variables (see src/styles/main.css)
 function themeColor(name, alpha = 1) {
@@ -97,14 +100,18 @@ export function updateChartData(workouts) {
   const exercises = uniqueCanonicalExerciseNames(workouts);
   const exerciseSelect = document.getElementById('chart-exercise-select');
   const previousSel = exerciseSelect.value;
+  const nextKey = exerciseSelectKey(exercises);
 
-  exerciseSelect.innerHTML = '<option value="All">Overview</option><option value="Body Weight">Body Weight</option>';
-  exercises.forEach((ex) => {
-    const opt = document.createElement('option');
-    opt.value = ex;
-    opt.textContent = ex;
-    exerciseSelect.appendChild(opt);
-  });
+  if (shouldRebuildExerciseSelect(chartSelectKey, nextKey)) {
+    chartSelectKey = nextKey;
+    exerciseSelect.innerHTML = '<option value="All">Overview</option><option value="Body Weight">Body Weight</option>';
+    exercises.forEach((ex) => {
+      const opt = document.createElement('option');
+      opt.value = ex;
+      opt.textContent = ex;
+      exerciseSelect.appendChild(opt);
+    });
+  }
 
   const previousCanon =
     previousSel && previousSel !== 'All' && previousSel !== 'Body Weight'
@@ -115,7 +122,7 @@ export function updateChartData(workouts) {
   } else if (!state.chartDefaultApplied && workouts.length > 0) {
     exerciseSelect.value = normalizeExerciseName(workouts[0].exercise);
     state.chartDefaultApplied = true;
-  } else {
+  } else if (!exerciseSelect.value) {
     exerciseSelect.value = 'All';
   }
 
@@ -145,15 +152,10 @@ export function renderChart(targetExercise) {
 
   emptyState?.classList.add('hidden');
 
-  const dateMap = new Map();
-  relData.forEach((item) => {
-    if (item.timestamp)
-      dateMap.set(
-        item.timestamp.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-        item.timestamp.toDate(),
-      );
-  });
-  const sortedLabels = Array.from(dateMap.keys()).sort((a, b) => dateMap.get(a) - dateMap.get(b));
+  const dateIds = chartDateIds(relData);
+  const includeYear = chartSpansYears(dateIds);
+  const sortedLabels = dateIds.map((id) => chartDateLabel(id, includeYear));
+  const labelOf = (stamp) => chartDateLabel(getLocalDateId(stamp.toDate()), includeYear);
   const datasets = [];
 
   if (targetExercise !== 'Body Weight') {
@@ -164,7 +166,7 @@ export function renderChart(targetExercise) {
       workoutsForExercise(state.allWorkoutsCache, ex)
         .filter((w) => w.timestamp)
         .forEach((w) => {
-          const d = w.timestamp.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+          const d = labelOf(w.timestamp);
           const v = w.weight === 'BW' ? null : parseFloat(w.weight);
           if (v !== null && (!map[d] || v > map[d])) map[d] = v;
         });
@@ -185,7 +187,7 @@ export function renderChart(targetExercise) {
     const map = {};
     state.bodyweightCache.forEach((bw) => {
       if (bw.timestamp)
-        map[bw.timestamp.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })] = bw.weight;
+        map[labelOf(bw.timestamp)] = bw.weight;
     });
     datasets.push({
       label: 'Body Weight',

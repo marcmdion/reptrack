@@ -23,6 +23,41 @@ export function workoutMatchesDateId(workout, dateId) {
   return getLocalDateId(workout.timestamp.toDate()) === dateId;
 }
 
+function entryTime(entry) {
+  const stamp = entry?.timestamp;
+  if (!stamp) return 0;
+  const date = typeof stamp.toDate === 'function' ? stamp.toDate() : stamp;
+  const ms = date instanceof Date ? date.getTime() : Number(date);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/** Newest workout or body-weight row on a local calendar day. */
+export function latestEntryOnDate(entries, dateId) {
+  let best = null;
+  for (const entry of entries || []) {
+    if (!workoutMatchesDateId(entry, dateId)) continue;
+    if (!best || entryTime(entry) >= entryTime(best)) best = entry;
+  }
+  return best;
+}
+
+/**
+ * If the date picker was still on "today" and the local day has changed,
+ * follow the new day. A date the user picked on purpose stays put.
+ */
+export function rolledLogDateId(selectedId, previousTodayId, todayId) {
+  if (selectedId === previousTodayId && todayId !== previousTodayId) return todayId;
+  return selectedId;
+}
+
+export function firestoreListenErrorMessage(error) {
+  const text = String(error?.message || error || '');
+  if (/another tab is open/i.test(text)) {
+    return 'Close other RepTrack tabs, then reload.';
+  }
+  return 'Could not load workouts. Check connection and try again.';
+}
+
 // Merge program sets (one doc per set) into one entry per exercise per day, kept at the first set's position
 export function groupProgramSets(items) {
   const out = [];
