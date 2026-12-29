@@ -219,6 +219,8 @@ export function initNavigation() {
       });
       link.classList.add('active');
       link.setAttribute('aria-current', 'page');
+      document.getElementById('toast-root')?.replaceChildren();
+      window.scrollTo(0, 0);
       document.querySelectorAll('.view-section').forEach((v) => {
         v.classList.add('hidden');
         v.classList.remove('animate-fade-in');

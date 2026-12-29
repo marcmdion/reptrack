@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { alreadyLoggedSet, logsLabel, mergePendingWorkouts, setLogKey } from './planView.js';
+import { alreadyLoggedSet, ignoreRepeatTap, loggedSetLine, logsLabel, mergePendingWorkouts, setLogKey } from './planView.js';
 import { historyMatches, latestBodyWeight, sessionsInLastWeeks } from './insightsView.js';
-import { overviewWorkouts } from './chartView.js';
-import { nextMobilityIndex } from './mobilityView.js';
+import { overviewChartItems, overviewWorkouts } from './chartView.js';
+import { mobilityStartIndex, nextMobilityIndex } from './mobilityView.js';
 
 const ts = (id) => {
   const [y, m, d] = id.split('-').map(Number);
@@ -62,6 +62,30 @@ describe('historyMatches', () => {
   it('returns everything when the search is empty', () => {
     expect(historyMatches(items, '  ')).toHaveLength(3);
   });
+
+  it('finds a session by the date shown on History', () => {
+    const shown = new Date(2026, 10, 24).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    expect(historyMatches(items, shown).map((i) => i.exercise)).toEqual(['Hack Squat']);
+    expect(historyMatches(items, 'Nov 24').map((i) => i.exercise)).toEqual(['Hack Squat']);
+  });
+
+  it('finds a session by its name or program day', () => {
+    const named = historyMatches(items, 'lower a', {
+      sessionName: () => '',
+      programLabel: (item) => (item.exercise === 'Hack Squat' ? 'Lower A' : ''),
+    });
+    expect(named.map((i) => i.exercise)).toEqual(['Hack Squat']);
+    const renamed = historyMatches(items, 'legs', {
+      sessionName: (dateId) => (dateId === '2026-11-24' ? 'Legs' : ''),
+      programLabel: () => '',
+    });
+    expect(renamed.map((i) => i.exercise)).toEqual(['Hack Squat']);
+  });
 });
 
 describe('sessionsInLastWeeks', () => {
@@ -86,6 +110,12 @@ describe('overviewWorkouts', () => {
     ];
     expect(overviewWorkouts(workouts).map((w) => w.exercise)).toEqual(['Hack Squat']);
   });
+
+  it('does not put body-weight dates on the Overview chart', () => {
+    const workouts = [{ exercise: 'Hack Squat', weight: 65, timestamp: ts('2026-11-24') }];
+    const bodyweight = [{ type: 'bodyweight', weight: 79.4, timestamp: ts('2026-12-26') }];
+    expect(overviewChartItems(workouts, bodyweight).map((item) => item.exercise)).toEqual(['Hack Squat']);
+  });
 });
 
 describe('latestBodyWeight', () => {
@@ -102,5 +132,28 @@ describe('nextMobilityIndex', () => {
   it('moves to the next exercise and stops at the end', () => {
     expect(nextMobilityIndex(0, 18)).toBe(1);
     expect(nextMobilityIndex(17, 18)).toBe(null);
+  });
+});
+
+describe('ignoreRepeatTap', () => {
+  it('ignores a second tap on the set that was just logged', () => {
+    expect(ignoreRepeatTap(1000, 1400)).toBe(true);
+    expect(ignoreRepeatTap(1000, 1800)).toBe(false);
+    expect(ignoreRepeatTap(null, 1400)).toBe(false);
+  });
+});
+
+describe('loggedSetLine', () => {
+  it('shows the loads and reps from a finished lift', () => {
+    expect(loggedSetLine([{ weight: 70, reps: 10 }, { weight: 70, reps: 10 }, { weight: 70, reps: 9 }])).toBe(
+      '70kg × 10 · 10 · 9',
+    );
+  });
+});
+
+describe('mobilityStartIndex', () => {
+  it('keeps the current exercise when the hold length changes mid-routine', () => {
+    expect(mobilityStartIndex(true, 4)).toBe(4);
+    expect(mobilityStartIndex(false, 4)).toBe(0);
   });
 });

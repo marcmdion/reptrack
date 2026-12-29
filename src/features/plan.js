@@ -11,7 +11,9 @@ import { isPreviewSession } from '../lib/previewMode.js';
 import {
   alreadyLoggedSet,
   formatKg,
+  ignoreRepeatTap,
   logDate,
+  loggedSetLine,
   canUndoLoggedSet,
   mergeTarget,
   mondayFirstOrder,
@@ -43,6 +45,7 @@ const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DETRAIN_DISMISS_KEY = 'reptrack-detrain-dismiss';
 const SKIP_KEY = 'reptrack-skipped';
 const claimedSets = new Set();
+const loggedAt = new Map();
 let setPointerDown = false;
 
 function readDismissed() {
@@ -125,6 +128,14 @@ async function refreshAfterLocalWrite() {
   renderPlan();
 }
 
+function revealNextSet() {
+  const next = document.querySelector('#plan-body button[aria-label^="Log "]');
+  if (!next) return;
+  const cover = document.getElementById('above-nav')?.getBoundingClientRect().top ?? window.innerHeight;
+  if (next.getBoundingClientRect().bottom <= cover - 8) return;
+  next.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 export async function loadProgramSettings() {
   if (!state.currentUser) return;
   // ponytail: render with a local default first — don't block UI on Firestore get/set
@@ -200,6 +211,7 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
   const uid = state.currentUser.uid;
   const claim = setLogKey(dateId, item.name, setIndex);
   claimedSets.add(claim);
+  loggedAt.set(claim, Date.now());
   if (isPreviewSession()) {
     const payload = {
       exercise: item.name,
@@ -218,7 +230,7 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
     void addUserDoc('workouts', payload).then((ref) => {
       if (!item.supersetFirst) startRestTimer();
       ensureSessionName(dateId, plan.label);
-      void refreshAfterLocalWrite();
+      void refreshAfterLocalWrite().then(revealNextSet);
       lastSetUndo?.dismiss();
       lastSetUndo = {
         id: ref.id,
@@ -226,6 +238,7 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
           label: 'Undo',
           run: () => {
             claimedSets.delete(claim);
+            loggedAt.delete(claim);
             void deleteUserDoc('workouts', ref.id).then(() => refreshAfterLocalWrite());
             if (!item.supersetFirst) stopRest();
             showToast('Set removed');
@@ -255,7 +268,7 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
   const startedRest = !item.supersetFirst;
   if (startedRest) startRestTimer();
   ensureSessionName(dateId, plan.label);
-  void refreshAfterLocalWrite();
+  void refreshAfterLocalWrite().then(revealNextSet);
   lastSetUndo?.dismiss();
 
   let savedId = localId;
@@ -284,6 +297,7 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
         if (startedRest) stopRest();
         cancelled = true;
         claimedSets.delete(claim);
+        loggedAt.delete(claim);
         state.workoutsCache = state.workoutsCache.filter((w) => w.id !== savedId && w.id !== localId);
         void refreshAfterLocalWrite();
         void write.then(() => {
@@ -497,15 +511,15 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   const history = state.workoutsCache.filter((w) => w.exercise === item.name);
   const pr = sets.some((set) => set && isPersonalRecord(set, history.filter((w) => w.id !== set.id)));
 
-  const top = el('div', 'flex justify-between items-start gap-3');
-  const info = el('div', 'min-w-0');
+  const top = el('div', 'flex flex-wrap items-start justify-between gap-2');
+  const info = el('div', 'min-w-[10rem] flex-1');
   const title = el('div', 'text-sm font-semibold text-fg2 flex flex-wrap items-center gap-2');
   title.append(document.createTextNode(`${liftNumber}. ${item.name}`));
   if (pr) title.append(el('span', 'pr-badge rounded-full bg-accent text-on-accent text-xs font-bold px-2 py-0.5', 'PR'));
   info.append(title);
 
   const meta = el('div', 'text-xs mt-1 flex flex-wrap gap-x-2');
-  meta.append(el('span', 'text-muted font-mono', `${item.sets} × ${target.reps}${item.note ? ` (${item.note})` : ''}`));
+  meta.append(el('span', 'text-muted font-mono', `${item.sets} × ${target.reps}${item.each ? ' ea' : ''}${item.note ? ` (${item.note})` : ''}`));
   if (item.superset) {
     const text = item.supersetFirst ? `No rest, go to ${item.superset}` : `Superset w/ ${item.superset}`;
     meta.append(el('span', 'text-info', text));
@@ -513,7 +527,7 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   info.append(meta);
   top.append(info);
 
-  const rightCol = el('div', 'flex flex-col items-end shrink-0 gap-1 w-[11.75rem]');
+  const rightCol = el('div', 'flex items-center justify-end gap-2 ml-auto');
   if (!allSetsLogged && target.weight !== 'BW') {
     const weightBox = el('div', 'flex items-center gap-1');
     const minus = el('button', 'w-11 h-11 rounded-full bg-input text-muted hover:text-fg text-sm select-none');
@@ -570,10 +584,12 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
     bindStepper(minus, () => apply(-1));
     bindStepper(plus, () => apply(1));
     weightBox.append(minus, field, plus);
-    if (item.each) weightBox.append(el('span', 'text-xs text-muted', 'ea'));
     rightCol.append(el('span', 'text-xs uppercase tracking-widest text-muted', 'Next set'), weightBox);
   } else if (!allSetsLogged) {
     rightCol.append(el('span', 'text-sm font-bold text-fg', 'BW'));
+  } else {
+    const logged = docs.filter(Boolean);
+    if (logged.length) rightCol.append(el('span', 'text-sm font-semibold text-fg', loggedSetLine(logged, item.each)));
   }
 
   top.append(rightCol);
@@ -606,7 +622,10 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
     if (d) {
       done++;
       btn.title = `${formatKg(d.weight, item.each)} × ${d.reps}`;
-      btn.onclick = () => editSet(item, d, key, btn.id, target.savedWeight);
+      btn.onclick = () => {
+        if (ignoreRepeatTap(loggedAt.get(setLogKey(dateId, item.name, s)))) return;
+        editSet(item, d, key, btn.id, target.savedWeight);
+      };
     } else {
       btn.onclick = () => {
         const typedField = row.querySelector('input[data-next-weight]');
@@ -705,10 +724,10 @@ function renderDayPicker(container, dateId, activeKey) {
     const active = key === activeKey;
     const isNatural = key === naturalKey;
     btn.className = `flex flex-col items-center justify-center min-h-11 rounded-xl text-xs font-semibold uppercase tracking-wide transition ${
-      active ? 'bg-fg text-bg' : isNatural ? 'bg-input text-fg' : 'bg-surface text-subtle hover:text-fg'
+      active ? 'bg-fg text-bg' : isNatural ? 'bg-input text-fg' : 'bg-surface text-muted hover:text-fg'
     }`;
     btn.append(el('span', 'text-xs', DAY_LETTERS[dow]));
-    btn.append(el('span', 'opacity-70 normal-case', shortDayLabel(programDays[key].label)));
+    btn.append(el('span', 'normal-case', shortDayLabel(programDays[key].label)));
     btn.onclick = () => {
       dayOverride = { dateId, dayKey: key };
       renderPlan();

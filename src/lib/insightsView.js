@@ -67,8 +67,22 @@ export function latestBodyWeight(entries) {
   return best;
 }
 
-/** History rows whose exercise, body-weight label, or local date contains the query. */
-export function historyMatches(items, query) {
+function historyDateText(item) {
+  if (!item?.timestamp) return '';
+  const date = typeof item.timestamp.toDate === 'function' ? item.timestamp.toDate() : item.timestamp;
+  const dateId = getLocalDateId(date);
+  const shown = date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const monthDay = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `${dateId} ${shown} ${monthDay}`.toLowerCase();
+}
+
+/** History rows whose exercise, session, body-weight label, or shown date contains the query. */
+export function historyMatches(items, query, context = {}) {
   const q = String(query ?? '').trim().toLowerCase();
   if (!q) return items || [];
   return (items || []).filter((item) => {
@@ -76,6 +90,14 @@ export function historyMatches(items, query) {
       ? getLocalDateId(typeof item.timestamp.toDate === 'function' ? item.timestamp.toDate() : item.timestamp)
       : '';
     const name = item?.type === 'bodyweight' ? 'body weight' : String(item?.exercise || '');
-    return name.toLowerCase().includes(q) || date.includes(q);
+    const session = String(context.sessionName?.(date) || '');
+    const program = String(context.programLabel?.(item) || '');
+    return (
+      name.toLowerCase().includes(q) ||
+      date.includes(q) ||
+      historyDateText(item).includes(q) ||
+      session.toLowerCase().includes(q) ||
+      program.toLowerCase().includes(q)
+    );
   });
 }

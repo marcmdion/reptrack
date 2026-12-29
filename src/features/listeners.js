@@ -9,6 +9,7 @@ import { state } from '../lib/state.js';
 import { deleteUserDoc } from '../lib/writes.js';
 import { firestoreListenErrorMessage, getLocalDateId, showToast } from '../lib/utils.js';
 import { historyMatches } from '../lib/insightsView.js';
+import { programDays } from '../lib/program.js';
 import { mergePendingWorkouts } from '../lib/planView.js';
 import { insightsSummary, latestBodyWeight, sessionDaysThisWeek, sessionsInLastWeeks } from '../lib/insightsView.js';
 
@@ -103,7 +104,12 @@ export function refreshHistoryView() {
     (a, b) => (b.timestamp?.toDate() || new Date()) - (a.timestamp?.toDate() || new Date()),
   );
   const query = document.getElementById('history-search')?.value || '';
-  renderHistory(historyMatches(combined, query));
+  renderHistory(
+    historyMatches(combined, query, {
+      sessionName: (dateId) => state.sessionsCache[dateId] || '',
+      programLabel: (item) => programDays[item?.programDay]?.label || '',
+    }),
+  );
 }
 
 export async function deleteLog(id, collectionName) {

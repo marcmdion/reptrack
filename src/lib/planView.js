@@ -112,3 +112,18 @@ export function mergePendingWorkouts(snapshot, pending, dateIdOf) {
 export function logsLabel(count) {
   return count === 1 ? '1 log' : `${count} logs`;
 }
+
+/** A second tap right after logging should not open the editor. */
+export function ignoreRepeatTap(loggedAt, now = Date.now(), windowMs = 700) {
+  return loggedAt != null && now - loggedAt < windowMs;
+}
+
+/** Loads and reps for a finished lift, e.g. "70kg × 10 · 10 · 9". */
+export function loggedSetLine(sets, each) {
+  const rows = sets || [];
+  if (!rows.length) return '';
+  const fmt = (weight) => (weight === 'BW' ? 'BW' : `${weight}kg${each ? ' ea' : ''}`);
+  const weights = [...new Set(rows.map((set) => set.weight))];
+  if (weights.length === 1) return `${fmt(weights[0])} × ${rows.map((set) => set.reps).join(' · ')}`;
+  return rows.map((set) => `${fmt(set.weight)}×${set.reps}`).join(', ');
+}

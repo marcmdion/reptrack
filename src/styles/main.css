@@ -189,7 +189,7 @@ body {
 }
 
 body.rest-open .app-main {
-  padding-bottom: calc(14rem + var(--safe-bottom));
+  padding-bottom: calc(12rem + var(--safe-bottom));
 }
 
 .pb-safe { padding-bottom: var(--safe-bottom); }

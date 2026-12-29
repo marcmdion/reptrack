@@ -33,7 +33,12 @@ export function shouldRebuildExerciseSelect(previousKey, nextKey) {
   return previousKey !== nextKey;
 }
 
-/** Overview plots loads only. Cardio minutes would share the kg axis. */
+/** Overview plots loads only. Cardio minutes and body weight would share the kg axis. */
 export function overviewWorkouts(workouts) {
   return (workouts || []).filter((w) => w && !cardioExercises.includes(w.exercise) && w.weight !== 'BW');
+}
+
+/** Dates on the Overview chart come from loaded lifts only. */
+export function overviewChartItems(workouts, _bodyweight) {
+  return overviewWorkouts(workouts);
 }

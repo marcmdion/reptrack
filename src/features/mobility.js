@@ -1,5 +1,5 @@
 import { flexRoutines } from '../lib/constants.js';
-import { nextMobilityIndex, storedMobilitySeconds } from '../lib/mobilityView.js';
+import { mobilityStartIndex, nextMobilityIndex, storedMobilitySeconds } from '../lib/mobilityView.js';
 
 const SECONDS_KEY = 'reptrack-mobility-seconds';
 
@@ -215,7 +215,7 @@ export function initMobility() {
       } catch {
         // Private mode: duration just won't be remembered.
       }
-      startAt(0);
+      startAt(mobilityStartIndex(run.phase === 'work' || run.phase === 'gap', run.index));
     }),
   );
   document.getElementById('flex-timer-cancel').addEventListener('click', stop);

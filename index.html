@@ -296,8 +296,8 @@
             <div class="flex justify-between items-end mb-4">
                 <h2 class="text-2xl font-bold">History</h2>
             </div>
-            <input type="search" id="history-search" placeholder="Find a lift or date" autocomplete="off"
-                class="w-full min-h-11 mb-6 bg-input text-fg text-base rounded-2xl px-4 focus:outline-none focus:ring-1 focus:ring-ring" aria-label="Find a lift or date">
+            <input type="search" id="history-search" placeholder="Find a lift, session or date" autocomplete="off"
+                class="w-full min-h-11 mb-6 bg-input text-fg text-base rounded-2xl px-4 focus:outline-none focus:ring-1 focus:ring-ring" aria-label="Find a lift, session or date">
             <div id="history-list" class="space-y-0 pb-4">
                 <div class="flex justify-center py-10"><div class="loading-spinner"></div></div>
             </div>
@@ -317,7 +317,7 @@
                     </div>
                 </div>
                 
-                <div class="relative h-56 w-full">
+                <div class="relative h-48 w-full">
                     <canvas id="progressChart"></canvas>
                     <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-6 bg-surface rounded-2xl">
                         <i class="fa-solid fa-chart-line text-2xl text-muted mb-3"></i>
@@ -329,7 +329,7 @@
 
             <div class="grid grid-cols-2 gap-4">
                 <div class="bg-surface border border-line p-5 rounded-3xl">
-                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Best 1RM</div>
+                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Est. 1RM</div>
                     <div id="stat-est-1rm" class="text-2xl font-bold text-accent">-</div>
                 </div>
                 <div class="bg-surface border border-line p-5 rounded-3xl">
