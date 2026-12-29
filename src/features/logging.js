@@ -3,6 +3,7 @@ import { state } from '../lib/state.js';
 import { normalizeExerciseName, workoutsForExercise } from '../lib/exerciseNames.js';
 import { addUserDoc } from '../lib/writes.js';
 import { isPreviewSession } from '../lib/previewMode.js';
+import { lastExtraLog } from '../lib/planView.js';
 import { getLocalDateId, rolledLogDateId, setButtonLoading, showToast } from '../lib/utils.js';
 
 function syncDateWarningBanner() {
@@ -40,6 +41,7 @@ export function initLogging() {
     const opt = document.createElement('option');
     opt.value = i;
     opt.textContent = i;
+    if (i === 10) opt.selected = true;
     repSelect.appendChild(opt);
   }
 
@@ -83,7 +85,7 @@ export function initLogging() {
     } else {
       if (!isCardio) {
         document.getElementById('input-set-count').value = 1;
-        document.getElementById('input-reps').value = '';
+        document.getElementById('input-reps').value = '10';
       }
       document.getElementById('input-weight').value = '';
     }
@@ -112,7 +114,7 @@ export function initLogging() {
       line.className = 'text-xs text-subtle font-mono tracking-wide';
       if (cardioExercises.includes(item.exercise)) line.textContent = `${dFmt} — ${item.weight} mins`;
       else
-        line.textContent = `${dFmt} — ${item.setCount || 1} sets of ${item.weight === 'BW' ? 'BW' : `${item.weight}kg`} × ${item.reps}`;
+        line.textContent = `${dFmt} — ${item.setCount || 1} ${(item.setCount || 1) === 1 ? 'set' : 'sets'} of ${item.weight === 'BW' ? 'BW' : `${item.weight}kg`} × ${item.reps}`;
       recentHistoryEl.appendChild(line);
     });
   });

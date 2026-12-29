@@ -8,7 +8,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase.js';
+import { db } from '../lib/firestore.js';
 import { orderedDefaults } from '../lib/constants.js';
 import {
   EXERCISE_ALIASES,
@@ -18,6 +18,8 @@ import {
   summarizeCanonicalMigration,
 } from '../lib/exerciseNames.js';
 import { confirmDialog } from '../lib/confirm.js';
+import { exerciseListNeedsWrite } from '../lib/exerciseList.js';
+import { isPreviewSession } from '../lib/previewMode.js';
 import { state } from '../lib/state.js';
 import { showToast } from '../lib/utils.js';
 
@@ -28,8 +30,9 @@ export async function fetchUserExercises() {
   const ref = getSettingsRef();
   const snap = await getDoc(ref);
 
-  if (snap.exists()) {
-    const data = snap.data();
+  const saved = snap.exists() ? snap.data() : null;
+  if (saved) {
+    const data = saved;
 
     if (data.listVersion !== 2) {
       const lowerDefaults = orderedDefaults.map((e) => e.toLowerCase());
@@ -57,7 +60,9 @@ export async function fetchUserExercises() {
     state.availableExercises = [...orderedDefaults];
   }
 
-  await setDoc(ref, { list: state.availableExercises, listVersion: 2 }, { merge: true });
+  if (!isPreviewSession() && exerciseListNeedsWrite(saved, state.availableExercises)) {
+    await setDoc(ref, { list: state.availableExercises, listVersion: 2 }, { merge: true });
+  }
   updateExerciseDropdown();
 }
 
@@ -86,7 +91,7 @@ async function removeExerciseFromList(name) {
   renderManagerList();
 }
 
-function updateExerciseDropdown() {
+export function updateExerciseDropdown() {
   const dropdown = document.getElementById('input-exercise');
   const currentVal = dropdown.value;
   dropdown.innerHTML = '<option value="" disabled selected>Select Exercise</option>';

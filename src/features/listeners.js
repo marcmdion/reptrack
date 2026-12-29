@@ -4,7 +4,7 @@ import {
   query,
   orderBy,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase.js';
+import { db } from '../lib/firestore.js';
 import { state } from '../lib/state.js';
 import { deleteUserDoc } from '../lib/writes.js';
 import { firestoreListenErrorMessage, getLocalDateId, showToast } from '../lib/utils.js';

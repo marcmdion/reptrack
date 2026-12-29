@@ -233,6 +233,8 @@ export function renderChart(targetExercise) {
     const last = latestBodyWeight(state.bodyweightCache);
     document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'This Week';
     document.getElementById('stat-est-1rm').textContent = String(sessionDaysThisWeek(state.workoutsCache, todayId));
+    document.getElementById('stat-est-1rm').classList.add('text-accent');
+    document.getElementById('stat-est-1rm').classList.remove('text-fg');
     document.querySelector('#stat-max-weight').previousElementSibling.textContent =
       targetExercise === 'Body Weight' ? 'Current Weight' : '4 Weeks';
     document.getElementById('stat-max-weight').textContent =
@@ -246,6 +248,16 @@ export function renderChart(targetExercise) {
     document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Lifts';
     document.getElementById('stat-total-reps').textContent = String(uniqueCanonicalExerciseNames(overview).length);
     if (targetExercise === 'Body Weight') {
+      const previous = [...state.bodyweightCache]
+        .filter((entry) => entry?.timestamp)
+        .sort((a, b) => b.timestamp.toDate() - a.timestamp.toDate())[1];
+      document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'Previous';
+      document.getElementById('stat-est-1rm').textContent = previous?.weight != null ? `${previous.weight}kg` : '-';
+      document.getElementById('stat-est-1rm').classList.remove('text-accent');
+      document.getElementById('stat-est-1rm').classList.add('text-fg');
+      document.querySelector('#stat-total-volume').previousElementSibling.textContent = 'Change';
+      document.getElementById('stat-total-volume').textContent =
+        last?.weight != null && previous?.weight != null ? `${(last.weight - previous.weight).toFixed(1)}kg` : '-';
       document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Entries';
       document.getElementById('stat-total-reps').textContent = String(state.bodyweightCache.length);
     }
@@ -268,20 +280,27 @@ export function renderChart(targetExercise) {
         }
       });
     if (isCardio) {
-      document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'Est. 1RM';
-      document.querySelector('#stat-total-volume').previousElementSibling.textContent = 'Volume (kg)';
-      document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Total Reps';
-      document.querySelector('#stat-max-weight').previousElementSibling.textContent = 'Longest Time';
-      document.getElementById('stat-max-weight').textContent = `${maxW} mins`;
-      ['stat-est-1rm', 'stat-total-volume', 'stat-total-reps'].forEach(
-        (id) => (document.getElementById(id).textContent = '-'),
-      );
+      const sessions = workoutsForExercise(state.allWorkoutsCache, targetExercise);
+      const totalMins = sessions.reduce((sum, w) => sum + (parseFloat(w.weight) || 0), 0);
+      document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'Sessions';
+      document.getElementById('stat-est-1rm').textContent = String(sessions.length);
+      document.getElementById('stat-est-1rm').classList.add('text-accent');
+      document.getElementById('stat-est-1rm').classList.remove('text-fg');
+      document.querySelector('#stat-max-weight').previousElementSibling.textContent = 'Longest';
+      document.getElementById('stat-max-weight').textContent = `${maxW} min`;
+      document.querySelector('#stat-total-volume').previousElementSibling.textContent = 'Total';
+      document.getElementById('stat-total-volume').textContent = `${totalMins} min`;
+      document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Last';
+      const lastCardio = sessions[0];
+      document.getElementById('stat-total-reps').textContent = lastCardio ? `${lastCardio.weight} min` : '-';
     } else {
       document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'Est. 1RM';
       document.querySelector('#stat-total-volume').previousElementSibling.textContent = 'Volume (kg)';
       document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Total Reps';
       document.querySelector('#stat-max-weight').previousElementSibling.textContent = 'Peak Load';
       document.getElementById('stat-est-1rm').textContent = `${Math.round(best1RM)}kg`;
+      document.getElementById('stat-est-1rm').classList.add('text-accent');
+      document.getElementById('stat-est-1rm').classList.remove('text-fg');
       document.getElementById('stat-max-weight').textContent = `${maxW}kg`;
       document.getElementById('stat-total-volume').textContent = vol > 1000 ? `${(vol / 1000).toFixed(1)}k` : `${vol}`;
       document.getElementById('stat-total-reps').textContent = reps;

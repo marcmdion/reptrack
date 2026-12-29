@@ -205,7 +205,7 @@
             </section>
 
             <section class="collapsible-section animate-fade-in" data-collapsible="log-form" data-default-expanded="false">
-                <button type="button" class="collapsible-header w-full flex justify-between items-center py-2 text-left" aria-expanded="true">
+                <button type="button" class="collapsible-header w-full min-h-11 flex justify-between items-center py-2 text-left" aria-expanded="true">
                     <span class="text-xs text-subtle uppercase tracking-widest font-semibold">Log Extra Exercise</span>
                     <i class="fa-solid fa-chevron-down text-muted text-xs collapsible-chevron transition-transform"></i>
                 </button>
@@ -275,7 +275,7 @@
             </section>
 
             <section class="collapsible-section pt-2" data-collapsible="session-logs" data-default-expanded="true">
-                <button type="button" class="collapsible-header w-full flex justify-between items-center py-2 text-left" aria-expanded="true">
+                <button type="button" class="collapsible-header w-full min-h-11 flex justify-between items-center py-2 text-left" aria-expanded="true">
                     <span class="text-xs text-subtle uppercase tracking-widest font-semibold">Session Logs</span>
                     <i class="fa-solid fa-chevron-down text-muted text-xs collapsible-chevron transition-transform"></i>
                 </button>
@@ -363,6 +363,8 @@
                     <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="45">45s</button>
                     <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
                     <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
+                    <button type="button" id="flex-timer-prev" class="hidden min-h-11 flex-1 bg-input text-fg text-xs py-2.5 rounded-full transition-colors font-semibold">Prev</button>
+                    <button type="button" id="flex-timer-pause" class="hidden min-h-11 flex-1 bg-input text-fg text-xs py-2.5 rounded-full transition-colors font-semibold">Pause</button>
                     <button type="button" id="flex-timer-next" class="hidden min-h-11 flex-1 bg-input text-fg text-xs py-2.5 rounded-full transition-colors font-semibold">Next</button>
                     <button type="button" id="flex-timer-cancel" class="hidden min-h-11 flex-1 bg-warn/15 text-warn text-xs py-2.5 rounded-full transition-colors font-semibold" title="End routine">End</button>
                 </div>
