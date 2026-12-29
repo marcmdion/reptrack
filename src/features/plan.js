@@ -3,7 +3,7 @@ import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
 import { getLocalDateId, showToast } from '../lib/utils.js';
 import { detrainPlan, rampLine, welcomeLine } from '../lib/detraining.js';
-import { createHoldRepeat } from '../lib/holdRepeat.js';
+import { createHoldRepeat, holdSchedule } from '../lib/holdRepeat.js';
 import { isPersonalRecord, progressLine } from '../lib/progress.js';
 import { cardioExercises } from '../lib/constants.js';
 import {
@@ -269,8 +269,7 @@ function onCardioTap(plan, item, itemIndex, dateId) {
 }
 
 function bindStepper(button, apply) {
-  const schedule = { set: (fn, ms) => setTimeout(fn, ms), clear: clearTimeout };
-  const hold = createHoldRepeat(schedule);
+  const hold = createHoldRepeat(holdSchedule);
   let fromPointer = false;
   const end = () => {
     const was = hold.holding;

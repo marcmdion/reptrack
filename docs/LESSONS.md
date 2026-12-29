@@ -8,6 +8,7 @@ One line per entry. Breakages: `- YYYY-MM-DD: <what broke> | <what fixed it>`. F
 - Dec 2026: shipped detraining suggestions — after a layoff, Log offers a lighter start weight you can apply or dismiss, and a note to climb back. See [detraining](features/detraining.md).
 - 2026-12-08: Rest countdown was forgotten if the phone closed the app mid-rest, and a held weight button could keep stepping after the finger left | Save the rest end time, and keep a single press-and-hold timer that stops on release
 - 2026-12-30: After a welcome-back cut, Log only stepped the next-set weight by the equipment jump, so 32kg could not be entered | The next-set number can be typed and is kept as entered
+- 2026-12-30: Weight + and − only changed the load on the first tap | clearTimeout was passed as a method and threw on release, so the next tap never stepped
 - Dec 2026: shipped the one-handed log pass — sticky rest bar with a green finish (no iOS sound), progress line, week strip, and bigger steppers. See [log UX](features/log-ux.md).
 - 2026-11-27: Rest timer paused podcasts and disabled Siri on iPhone because starting it held a Now Playing audio session (silent unlock buffer plus beeps scheduled for the whole rest; audio-element fallback is playback) | iOS timer never opens an audio session
 - 2026-10-29: Rest timer held a multi-minute media track that ducked podcasts for the whole rest | Play a brief end-only alert instead (#35)
