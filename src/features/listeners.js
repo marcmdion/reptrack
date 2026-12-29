@@ -1,15 +1,35 @@
 import {
   collection,
-  deleteDoc,
-  doc,
   onSnapshot,
   query,
   orderBy,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
-import { firestoreListenErrorMessage, showToast } from '../lib/utils.js';
-import { updateChartData, updateInsightsSummary } from './chart.js';
+import { deleteUserDoc } from '../lib/writes.js';
+import { firestoreListenErrorMessage, getLocalDateId, showToast } from '../lib/utils.js';
+import { historyMatches } from '../lib/insightsView.js';
+import { mergePendingWorkouts } from '../lib/planView.js';
+import { insightsSummary, latestBodyWeight, sessionDaysThisWeek, sessionsInLastWeeks } from '../lib/insightsView.js';
+
+function paintInsightsSummary() {
+  const el = document.getElementById('insights-summary');
+  if (!el) return;
+  const todayId = getLocalDateId();
+  el.textContent = insightsSummary({
+    sessionCount: sessionDaysThisWeek(state.workoutsCache, todayId),
+    recentCount: sessionsInLastWeeks(state.workoutsCache, todayId, 4),
+    lastBodyWeight: latestBodyWeight(state.bodyweightCache)?.weight ?? null,
+  });
+}
+
+async function refreshInsights() {
+  paintInsightsSummary();
+  state.allWorkoutsCache = state.workoutsCache;
+  if (!state.chartModule) return;
+  const chart = await import('./chart.js');
+  chart.updateChartData(state.workoutsCache);
+}
 import { renderHistory, renderSessionLogs } from './history.js';
 import { saveSessionName, syncSessionNameInput, getSelectedLogDateId } from './sessions.js';
 import { updateRecentExerciseChips } from './recent-exercises.js';
@@ -34,12 +54,17 @@ export function setupRealtimeListeners() {
     onSnapshot(
       query(collection(db, 'users', state.currentUser.uid, 'workouts'), orderBy('timestamp', 'desc')),
       (snapshot) => {
-        state.workoutsCache = snapshot.docs.map((d) => ({ id: d.id, type: 'workout', ...d.data() }));
+        const snapshotDocs = snapshot.docs.map((d) => ({ id: d.id, type: 'workout', ...d.data() }));
+        state.workoutsCache = mergePendingWorkouts(
+          snapshotDocs,
+          state.workoutsCache,
+          (w) => (w.timestamp ? getLocalDateId(w.timestamp.toDate()) : null),
+        );
         refreshHistoryView();
         renderSessionLogs(state.workoutsCache);
         renderPlan();
         updateRecentExerciseChips();
-        updateChartData(state.workoutsCache);
+        void refreshInsights();
         if (document.getElementById('input-exercise').value)
           document.getElementById('input-exercise').dispatchEvent(new Event('change'));
       },
@@ -54,7 +79,7 @@ export function setupRealtimeListeners() {
         state.bodyweightCache = snapshot.docs.map((d) => ({ id: d.id, type: 'bodyweight', ...d.data() }));
         refreshHistoryView();
         fetchBodyWeightStatus();
-        updateInsightsSummary();
+        void refreshInsights();
       },
       onListenError,
     ),
@@ -77,16 +102,21 @@ export function refreshHistoryView() {
   const combined = [...state.workoutsCache, ...state.bodyweightCache].sort(
     (a, b) => (b.timestamp?.toDate() || new Date()) - (a.timestamp?.toDate() || new Date()),
   );
-  renderHistory(combined);
+  const query = document.getElementById('history-search')?.value || '';
+  renderHistory(historyMatches(combined, query));
 }
 
 export async function deleteLog(id, collectionName) {
   try {
-    await deleteDoc(doc(db, 'users', state.currentUser.uid, collectionName, id));
+    await deleteUserDoc(collectionName, id);
     showToast('Deleted');
   } catch {
     showToast('Error', true);
   }
+}
+
+export function initHistorySearch() {
+  document.getElementById('history-search')?.addEventListener('input', () => refreshHistoryView());
 }
 
 export function initSessionNameListener() {

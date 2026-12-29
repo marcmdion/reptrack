@@ -1,9 +1,11 @@
-import { doc, updateDoc } from 'firebase/firestore';
 import { cardioExercises } from '../lib/constants.js';
-import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
 import { programDays } from '../lib/program.js';
 import { sessionHeading } from '../lib/sessionHeading.js';
+import { logsLabel } from '../lib/planView.js';
+import { historyMatches } from '../lib/insightsView.js';
+import { isPreviewSession } from '../lib/previewMode.js';
+import { updateUserDoc } from '../lib/writes.js';
 import { escapeHtml, getLocalDateId, groupProgramSets, showToast } from '../lib/utils.js';
 import { confirmDialog } from '../lib/confirm.js';
 import { deleteLog, refreshHistoryView } from './listeners.js';
@@ -110,10 +112,11 @@ export function attachEditListeners(el, item, isTodayView = false) {
           updateData = { setCount: s, reps: r, weight: w };
         }
 
-        await updateDoc(
-          doc(db, 'users', state.currentUser.uid, item.type === 'workout' ? 'workouts' : 'bodyweight', item.id),
-          updateData,
-        );
+        await updateUserDoc(item.type === 'workout' ? 'workouts' : 'bodyweight', item.id, updateData);
+        if (isPreviewSession()) {
+          if (isTodayView) renderSessionLogs(state.workoutsCache);
+          else refreshHistoryView();
+        }
         showToast('Updated successfully');
       } catch {
         showToast('Invalid values', true);
@@ -135,7 +138,7 @@ function buildHistoryRow(item) {
         <div class="text-xs text-subtle mt-0.5">${isCardio ? `${escapeHtml(item.weight)} mins` : `${escapeHtml(wDisplay)} × ${escapeHtml(item.reps)}`}</div>
       </div>
       <div class="flex items-center gap-3">
-        <div class="text-xs font-mono text-muted">${isCardio ? '<i class="fa-solid fa-stopwatch"></i>' : item.weight === 'BW' ? '-' : (item.weight * item.reps * (item.setCount || 1)).toFixed(0)}</div>
+        <div class="text-xs font-mono text-muted">${isCardio ? `${escapeHtml(item.weight)} min` : item.weight === 'BW' ? '-' : `${(item.weight * item.reps * (item.setCount || 1)).toFixed(0)} kg`}</div>
         <button type="button" class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center" aria-label="Edit log"><i class="fa-solid fa-pen"></i></button>
       </div>
     `;
@@ -197,7 +200,7 @@ function buildSetGroup(group, buildRow) {
       <div class="text-xs text-subtle mt-0.5">${escapeHtml(formatSetSummary(group.sets))}</div>
     </div>
     <div class="flex items-center gap-3">
-      <div class="text-xs font-mono text-muted">${volume ? volume.toFixed(0) : '-'}</div>
+      <div class="text-xs font-mono text-muted">${volume ? `${volume.toFixed(0)} kg` : '-'}</div>
       <span class="text-muted p-2"><i class="fa-solid fa-chevron-down text-xs transition-transform ${expanded ? 'rotate-180' : ''}"></i></span>
     </div>
   `;
@@ -220,7 +223,10 @@ function buildSetGroup(group, buildRow) {
 export function renderHistory(items) {
   const container = document.getElementById('history-list');
   if (items.length === 0) {
-    container.innerHTML = '<div class="text-center text-subtle mt-10 text-sm">No history yet. Logged sessions will show up here.</div>';
+    const searching = Boolean(document.getElementById('history-search')?.value.trim());
+    container.innerHTML = searching
+      ? '<div class="text-center text-subtle mt-10 text-sm">No matching sessions.</div>'
+      : '<div class="text-center text-subtle mt-10 text-sm">No history yet. Logged sessions will show up here.</div>';
     return;
   }
 
@@ -316,7 +322,7 @@ export function renderHistory(items) {
     dateHeader.appendChild(leftDiv);
     const countSpan = document.createElement('span');
     countSpan.className = 'text-xs text-subtle font-mono';
-    countSpan.textContent = `${groupProgramSets(grouped[dateId]).length} logs`;
+    countSpan.textContent = logsLabel(groupProgramSets(grouped[dateId]).length);
     dateHeader.appendChild(countSpan);
     dayContainer.appendChild(dateHeader);
 

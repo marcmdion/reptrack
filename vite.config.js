@@ -3,6 +3,15 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: '/reptrack/',
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) return 'firebase';
+        },
+      },
+    },
+  },
   plugins: [
     VitePWA({
       strategies: 'injectManifest',

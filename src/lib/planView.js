@@ -84,3 +84,31 @@ export function canUndoLoggedSet(logged, expected) {
   if (!logged) return true;
   return logged.weight === expected.weight && logged.reps === expected.reps;
 }
+
+export function setLogKey(dateId, exercise, setIndex) {
+  return `${dateId}|${exercise}|${setIndex}`;
+}
+
+/** True when this set is already on screen or still waiting for the snapshot. */
+export function alreadyLoggedSet(claimed, docs, dateId, exercise, setIndex) {
+  if (claimed?.has(setLogKey(dateId, exercise, setIndex))) return true;
+  return (docs || []).some((doc) => doc.setIndex === setIndex);
+}
+
+/** Keep optimistic local sets until the snapshot returns the same day, lift and set. */
+export function mergePendingWorkouts(snapshot, pending, dateIdOf) {
+  const extras = [];
+  for (const local of pending || []) {
+    if (!local?.pending) continue;
+    const dateId = dateIdOf(local);
+    const match = (snapshot || []).some(
+      (w) => dateIdOf(w) === dateId && w.exercise === local.exercise && w.setIndex === local.setIndex,
+    );
+    if (!match) extras.push(local);
+  }
+  return [...extras, ...(snapshot || [])];
+}
+
+export function logsLabel(count) {
+  return count === 1 ? '1 log' : `${count} logs`;
+}

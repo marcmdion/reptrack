@@ -32,5 +32,7 @@ describe('insightsSummary', () => {
       .toBe('3 sessions this week · 79.4kg');
     expect(insightsSummary({ sessionCount: 1, lastBodyWeight: null }))
       .toBe('1 session this week');
+    expect(insightsSummary({ sessionCount: 2, lastBodyWeight: 80, recentCount: 9 }))
+      .toBe('2 sessions this week · 9 in 4 weeks · 80kg');
   });
 });

@@ -24,8 +24,58 @@ export function sessionDaysThisWeek(workouts, todayId) {
   return days.size;
 }
 
-export function insightsSummary({ sessionCount, lastBodyWeight }) {
+export function insightsSummary({ sessionCount, lastBodyWeight, recentCount }) {
   const sessions = sessionCount === 1 ? '1 session this week' : `${sessionCount} sessions this week`;
-  if (lastBodyWeight == null || lastBodyWeight === '') return sessions;
-  return `${sessions} · ${lastBodyWeight}kg`;
+  const recent =
+    recentCount == null
+      ? ''
+      : recentCount === 1
+        ? ' · 1 in 4 weeks'
+        : ` · ${recentCount} in 4 weeks`;
+  const weight = lastBodyWeight == null || lastBodyWeight === '' ? '' : ` · ${lastBodyWeight}kg`;
+  return `${sessions}${recent}${weight}`;
+}
+
+/** Unique local training days in the last `weeks` Monday-start weeks, including this week. */
+export function sessionsInLastWeeks(workouts, todayId, weeks = 4) {
+  const thisMonday = mondayOf(todayId);
+  const startDate = new Date(`${thisMonday}T12:00:00`);
+  startDate.setDate(startDate.getDate() - (weeks - 1) * 7);
+  const start = getLocalDateId(startDate);
+  const days = new Set();
+  for (const workout of workouts || []) {
+    if (!workout?.timestamp) continue;
+    const date = typeof workout.timestamp.toDate === 'function' ? workout.timestamp.toDate() : workout.timestamp;
+    const id = getLocalDateId(date);
+    if (id >= start && id <= todayId) days.add(id);
+  }
+  return days.size;
+}
+
+/** Newest body-weight row, regardless of cache order. */
+export function latestBodyWeight(entries) {
+  let best = null;
+  let bestMs = -Infinity;
+  for (const entry of entries || []) {
+    const stamp = entry?.timestamp;
+    const date = stamp && typeof stamp.toDate === 'function' ? stamp.toDate() : stamp;
+    const ms = date instanceof Date ? date.getTime() : Number(date);
+    if (!Number.isFinite(ms) || ms < bestMs) continue;
+    best = entry;
+    bestMs = ms;
+  }
+  return best;
+}
+
+/** History rows whose exercise, body-weight label, or local date contains the query. */
+export function historyMatches(items, query) {
+  const q = String(query ?? '').trim().toLowerCase();
+  if (!q) return items || [];
+  return (items || []).filter((item) => {
+    const date = item?.timestamp
+      ? getLocalDateId(typeof item.timestamp.toDate === 'function' ? item.timestamp.toDate() : item.timestamp)
+      : '';
+    const name = item?.type === 'bodyweight' ? 'body weight' : String(item?.exercise || '');
+    return name.toLowerCase().includes(q) || date.includes(q);
+  });
 }

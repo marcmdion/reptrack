@@ -1,14 +1,8 @@
-import {
-  collection,
-  addDoc,
-  doc,
-  getDocs,
-  query,
-  orderBy,
-  updateDoc,
-} from 'firebase/firestore';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
+import { addUserDoc, updateUserDoc } from '../lib/writes.js';
+import { isPreviewSession } from '../lib/previewMode.js';
 import { getLocalDateId, latestEntryOnDate, showToast } from '../lib/utils.js';
 
 const btnSaveBW = document.getElementById('btn-save-bw');
@@ -99,15 +93,16 @@ export function initBodyweight() {
 
     try {
       if (state.todayBWDocId)
-        await updateDoc(doc(db, 'users', state.currentUser.uid, 'bodyweight', state.todayBWDocId), { weight });
+        await updateUserDoc('bodyweight', state.todayBWDocId, { weight });
       else {
-        const docRef = await addDoc(collection(db, 'users', state.currentUser.uid, 'bodyweight'), {
+        const docRef = await addUserDoc('bodyweight', {
           weight,
           timestamp: logDate,
           dateStr: logDate.toLocaleDateString(),
         });
         state.todayBWDocId = docRef.id;
       }
+      if (isPreviewSession()) fetchBodyWeightStatus();
       setBwUi({
         statusText: isToday ? 'Logged today' : 'Logged this session',
         valueText: `${weight} kg`,

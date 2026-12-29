@@ -1,3 +1,4 @@
+import { cardioExercises } from './constants.js';
 import { getLocalDateId } from './utils.js';
 
 /** Calendar ids for chart points, oldest first. Same month-day in two years stay apart. */
@@ -30,4 +31,9 @@ export function exerciseSelectKey(names) {
 
 export function shouldRebuildExerciseSelect(previousKey, nextKey) {
   return previousKey !== nextKey;
+}
+
+/** Overview plots loads only. Cardio minutes would share the kg axis. */
+export function overviewWorkouts(workouts) {
+  return (workouts || []).filter((w) => w && !cardioExercises.includes(w.exercise) && w.weight !== 'BW');
 }

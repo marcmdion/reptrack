@@ -9,7 +9,9 @@ import {
 import { armSoftBeep, confirmSoftBeep, disarmSoftBeep } from '../lib/softBeep.js';
 import { restFromStorageEvent, resumeRest, shouldStartPreset } from '../lib/restControl.js';
 import { timerRemainingSeconds } from '../lib/utils.js';
-import { ensureChartReady, updateInsightsSummary } from './chart.js';
+async function loadChart() {
+  return import('./chart.js');
+}
 
 async function maybeNotifyRestComplete() {
   if (!restNotificationsEnabled()) return;
@@ -226,8 +228,10 @@ export function initNavigation() {
         }
       });
       if (link.dataset.target === 'view-progress') {
-        updateInsightsSummary();
-        await ensureChartReady();
+        const chart = await loadChart();
+        chart.updateInsightsSummary();
+        chart.updateChartData(state.workoutsCache);
+        await chart.ensureChartReady();
         if (state.chartInstance) state.chartInstance.resize();
       }
     });
