@@ -17,7 +17,7 @@
         } catch (e) {}
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/reptrack/assets/index-DEK7fLIM.js"></script>
+  <script type="module" crossorigin src="/reptrack/assets/index-DBjQqHOd.js"></script>
   <link rel="stylesheet" crossorigin href="/reptrack/assets/index-CufK9EtA.css">
 <link rel="manifest" href="/reptrack/manifest.webmanifest"></head>
 <body class="bg-bg text-fg selection:bg-ring">
@@ -50,18 +50,18 @@
         </div>
         
         <div class="w-full max-w-xs space-y-3">
-            <input type="email" id="auth-email" placeholder="Email" class="input-field w-full p-4 rounded-2xl text-sm">
-            <input type="password" id="auth-password" placeholder="Password" class="input-field w-full p-4 rounded-2xl text-sm">
+            <input type="email" id="auth-email" placeholder="Email" autocomplete="username" class="input-field w-full p-4 rounded-2xl text-base min-h-11">
+            <input type="password" id="auth-password" placeholder="Password" autocomplete="current-password" class="input-field w-full p-4 rounded-2xl text-base min-h-11">
             
             <div id="auth-error" class="text-red-400 text-xs text-center hidden pt-2"></div>
 
-            <button id="login-btn" class="btn-primary w-full p-4 rounded-full text-sm mt-4 flex items-center justify-center gap-2">
+            <button id="login-btn" class="btn-primary w-full min-h-11 p-4 rounded-full text-sm mt-4 flex items-center justify-center gap-2">
                 Sign In
             </button>
-            <button id="register-btn" class="w-full p-4 rounded-full bg-transparent text-muted text-sm hover:text-fg transition">
+            <button id="register-btn" class="w-full min-h-11 p-4 rounded-full bg-transparent text-muted text-sm hover:text-fg transition">
                 Create Account
             </button>
-            <button id="forgot-password-btn" type="button" class="w-full p-2 text-xs text-subtle hover:text-fg uppercase tracking-widest transition">
+            <button id="forgot-password-btn" type="button" class="w-full min-h-11 p-2 text-xs text-subtle hover:text-fg uppercase tracking-widest transition">
                 Forgot password?
             </button>
         </div>
@@ -76,8 +76,8 @@
             <h3 id="confirm-modal-title" class="text-lg font-bold text-fg mb-2">Confirm</h3>
             <p id="confirm-modal-message" class="text-sm text-muted mb-6"></p>
             <div class="flex gap-3">
-                <button type="button" id="confirm-modal-cancel" class="flex-1 p-3 rounded-xl text-sm font-semibold bg-input text-fg3 hover:text-fg transition">Cancel</button>
-                <button type="button" id="confirm-modal-confirm" class="flex-1 p-3 rounded-xl text-sm font-bold transition">Confirm</button>
+                <button type="button" id="confirm-modal-cancel" class="flex-1 min-h-11 p-3 rounded-xl text-sm font-semibold bg-input text-fg3 hover:text-fg transition">Cancel</button>
+                <button type="button" id="confirm-modal-confirm" class="flex-1 min-h-11 p-3 rounded-xl text-sm font-bold transition">Confirm</button>
             </div>
         </div>
     </div>
@@ -115,7 +115,7 @@
             <h3 class="text-sm font-semibold uppercase tracking-widest text-muted mb-6">Exercises</h3>
             
             <div class="flex gap-2 mb-6">
-                <input type="text" id="new-exercise-input" placeholder="Add custom exercise..." class="input-field flex-1 p-3 rounded-xl text-sm">
+                <input type="text" id="new-exercise-input" placeholder="Add custom exercise..." class="input-field flex-1 min-h-11 p-3 rounded-xl text-base">
                 <button id="add-exercise-btn" type="button" class="min-h-11 min-w-11 bg-fg text-bg px-5 rounded-xl transition hover:opacity-90" aria-label="Add exercise"><i class="fa-solid fa-plus"></i></button>
             </div>
             
@@ -139,7 +139,7 @@
             <div class="flex flex-col gap-3">
                 <label class="inline-flex items-center gap-2 self-start min-h-11 rounded-full bg-input px-3">
                     <span class="text-xs font-semibold text-muted">Date</span>
-                    <input type="date" id="input-date" class="bg-transparent text-fg text-xs font-medium focus:outline-none min-h-11">
+                    <input type="date" id="input-date" class="bg-transparent text-fg text-base font-medium focus:outline-none min-h-11">
                 </label>
                 <div id="date-warning-banner" class="hidden bg-amber-500/10 border border-amber-500/30 text-warn text-xs px-4 py-2.5 rounded-2xl flex items-center gap-2">
                     <i class="fa-solid fa-triangle-exclamation text-warn text-xs"></i>
@@ -194,8 +194,8 @@
                             <div class="text-fg text-sm font-medium mt-1" id="last-bw-display">—</div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <input type="number" id="input-bodyweight" placeholder="kg" step="0.1" min="0" 
-                                class="bg-input w-20 p-3 rounded-xl text-center text-sm font-semibold focus:outline-none focus:ring-1 focus:ring-ring text-fg disabled:opacity-50">
+                            <input type="number" id="input-bodyweight" placeholder="kg" step="0.1" min="0" inputmode="decimal"
+                                class="bg-input w-20 min-h-11 p-3 rounded-xl text-center text-sm font-semibold focus:outline-none focus:ring-1 focus:ring-ring text-fg disabled:opacity-50">
                             <button id="btn-save-bw" type="button" class="min-h-11 min-w-11 bg-fg text-bg p-3 rounded-xl transition-colors hover:opacity-80" aria-label="Save body weight" title="Save body weight">
                                 <i class="fa-solid fa-check text-xs"></i>
                             </button>
@@ -267,7 +267,7 @@
                         </div>
                     </div>
 
-                    <button type="submit" id="log-submit-btn" class="btn-primary w-full p-4 rounded-full text-sm mt-4 tracking-wide shadow-lg flex items-center justify-center">
+                    <button type="submit" id="log-submit-btn" class="btn-primary w-full min-h-11 p-4 rounded-full text-sm mt-4 tracking-wide shadow-lg flex items-center justify-center">
                         Save Log
                     </button>
                 </form>
@@ -282,7 +282,7 @@
                 <div class="collapsible-body">
                 <div class="mb-6 relative">
                     <input type="text" id="today-session-name" placeholder="Name this session..." 
-                        class="w-full bg-transparent text-xl font-bold text-fg placeholder-muted focus:outline-none pb-2 border-b border-raised focus:border-fg transition-colors">
+                        class="w-full min-h-11 bg-transparent text-xl font-bold text-fg placeholder-muted focus:outline-none pb-2 border-b border-raised focus:border-fg transition-colors">
                 </div>
 
                 <div id="today-list" class="space-y-0">
@@ -365,8 +365,8 @@
             </div>
 
             <div class="flex p-1 bg-surface rounded-full border border-line-soft">
-                <button id="btn-flex-set-1" class="flex-1 py-2.5 text-xs tracking-wide font-semibold rounded-full bg-fg text-bg shadow-sm transition-all">Routine 1</button>
-                <button id="btn-flex-set-2" class="flex-1 py-2.5 text-xs tracking-wide font-semibold rounded-full text-subtle hover:text-fg transition-all">Routine 2</button>
+                <button id="btn-flex-set-1" class="flex-1 min-h-11 py-2.5 text-xs tracking-wide font-semibold rounded-full bg-fg text-bg shadow-sm transition-all">Routine 1</button>
+                <button id="btn-flex-set-2" class="flex-1 min-h-11 py-2.5 text-xs tracking-wide font-semibold rounded-full text-subtle hover:text-fg transition-all">Routine 2</button>
             </div>
 
             <div class="">
