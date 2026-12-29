@@ -1,12 +1,15 @@
 import { flexRoutines } from '../lib/constants.js';
+import { storedMobilitySeconds } from '../lib/mobilityView.js';
+
+const SECONDS_KEY = 'reptrack-mobility-seconds';
 
 const GAP_SECONDS = 5; // "get ready" pause between exercises
 const DEFAULT_SECONDS = 60;
 
-const TAB_ON = 'flex-1 py-2.5 text-xs tracking-wide font-semibold rounded-full bg-fg text-bg shadow-sm transition-all';
-const TAB_OFF = 'flex-1 py-2.5 text-xs tracking-wide font-semibold rounded-full text-subtle hover:text-fg transition-all';
-const TIME_ON = 'flex-timer-btn flex-1 bg-fg text-bg text-xs py-2.5 rounded-full transition-colors font-semibold';
-const TIME_OFF = 'flex-timer-btn flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium';
+const TAB_ON = 'flex-1 min-h-11 py-2.5 text-xs tracking-wide font-semibold rounded-full bg-fg text-bg shadow-sm transition-all';
+const TAB_OFF = 'flex-1 min-h-11 py-2.5 text-xs tracking-wide font-semibold rounded-full text-subtle hover:text-fg transition-all';
+const TIME_ON = 'flex-timer-btn min-h-11 flex-1 bg-fg text-bg text-xs py-2.5 rounded-full transition-colors font-semibold';
+const TIME_OFF = 'flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium';
 
 const run = {
   routine: 1,
@@ -143,7 +146,7 @@ function render() {
     const done = run.done.has(i);
     const row = document.createElement('button');
     row.type = 'button';
-    row.className = `w-full flex items-center gap-4 py-3 px-2 -mx-2 text-left border-b last:border-0 transition-colors ${
+    row.className = `w-full min-h-11 flex items-center gap-4 py-3 px-2 -mx-2 text-left border-b last:border-0 transition-colors ${
       active ? `rounded-xl border-transparent ${run.phase === 'work' ? 'bg-accent/10' : 'bg-input'}` : 'border-line-soft'
     }`;
     row.setAttribute('aria-label', `Start timer from ${ex}`);
@@ -192,6 +195,11 @@ export function initMobility() {
   document.querySelectorAll('.flex-timer-btn').forEach((b) =>
     b.addEventListener('click', () => {
       run.seconds = Number(b.dataset.time);
+      try {
+        localStorage.setItem(SECONDS_KEY, String(run.seconds));
+      } catch {
+        // Private mode: duration just won't be remembered.
+      }
       startAt(0);
     }),
   );
@@ -206,5 +214,10 @@ export function initMobility() {
   };
   document.addEventListener('visibilitychange', catchUp);
   window.addEventListener('pageshow', catchUp);
+  try {
+    run.seconds = storedMobilitySeconds(localStorage.getItem(SECONDS_KEY));
+  } catch {
+    run.seconds = 0;
+  }
   render();
 }

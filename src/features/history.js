@@ -23,31 +23,31 @@ export function attachEditListeners(el, item, isTodayView = false) {
             isCardio
               ? `
             <div class="flex items-center gap-2">
-              <input type="number" id="edit-mins-${safeId}" value="${escapeHtml(item.weight)}" class="w-full bg-input text-fg p-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Minutes">
+              <input type="number" id="edit-mins-${safeId}" value="${escapeHtml(item.weight)}" inputmode="decimal" class="w-full min-h-11 bg-input text-fg p-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Minutes">
             </div>
           `
               : `
             <div class="flex items-center gap-2">
               <div class="flex-1">
                 <label class="text-xs text-subtle uppercase px-1">Sets</label>
-                <input type="number" id="edit-sets-${safeId}" value="${escapeHtml(item.setCount || 1)}" class="w-full bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
+                <input type="number" id="edit-sets-${safeId}" value="${escapeHtml(item.setCount || 1)}" inputmode="numeric" class="w-full min-h-11 bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
               </div>
               <div class="flex-1">
                 <label class="text-xs text-subtle uppercase px-1">Load</label>
-                <input type="text" id="edit-weight-${safeId}" value="${escapeHtml(wDisplay)}" class="w-full bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
+                <input type="text" id="edit-weight-${safeId}" value="${escapeHtml(wDisplay)}" inputmode="decimal" class="w-full min-h-11 bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
               </div>
               <div class="flex-1">
                 <label class="text-xs text-subtle uppercase px-1">Reps</label>
-                <input type="number" id="edit-reps-${safeId}" value="${escapeHtml(item.reps)}" class="w-full bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
+                <input type="number" id="edit-reps-${safeId}" value="${escapeHtml(item.reps)}" inputmode="numeric" class="w-full min-h-11 bg-input text-fg p-2.5 rounded-xl text-center focus:outline-none focus:ring-1 focus:ring-ring">
               </div>
             </div>
           `
           }
           <div class="flex justify-between items-center mt-1 pt-2">
-            <button class="delete-btn text-red-500/80 hover:text-red-500 text-xs font-bold px-2 py-1 transition"><i class="fa-solid fa-trash-can mr-1"></i> Delete</button>
+            <button class="delete-btn min-h-11 text-red-500/80 hover:text-red-500 text-xs font-bold px-2 py-1 transition"><i class="fa-solid fa-trash-can mr-1"></i> Delete</button>
             <div class="flex gap-2">
-              <button class="cancel-btn text-muted text-xs font-bold px-3 py-2 rounded-lg hover:bg-input transition">Cancel</button>
-              <button class="save-btn bg-accent text-on-accent text-xs font-bold px-4 py-2 rounded-lg shadow-lg hover:opacity-90 transition">Save</button>
+              <button class="cancel-btn min-h-11 text-muted text-xs font-bold px-3 py-2 rounded-lg hover:bg-input transition">Cancel</button>
+              <button class="save-btn min-h-11 bg-accent text-on-accent text-xs font-bold px-4 py-2 rounded-lg shadow-lg hover:opacity-90 transition">Save</button>
             </div>
           </div>
         </div>
@@ -57,12 +57,12 @@ export function attachEditListeners(el, item, isTodayView = false) {
       el.innerHTML = `
         <div class="flex flex-col gap-3 w-full animate-fade-in py-1">
           <div class="flex items-center gap-2 text-accent"><i class="fa-solid fa-weight-scale text-xs"></i><span class="font-semibold text-sm">Body Weight</span></div>
-          <input type="number" id="edit-bw-${safeId}" value="${escapeHtml(item.weight)}" step="0.1" class="w-full bg-input text-fg p-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-ring" placeholder="kg">
+          <input type="number" id="edit-bw-${safeId}" value="${escapeHtml(item.weight)}" step="0.1" inputmode="decimal" class="w-full min-h-11 bg-input text-fg p-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-ring" placeholder="kg">
           <div class="flex justify-between items-center mt-1 pt-2">
-            <button class="delete-btn text-red-500/80 hover:text-red-500 text-xs font-bold px-2 py-1 transition"><i class="fa-solid fa-trash-can mr-1"></i> Delete</button>
+            <button class="delete-btn min-h-11 text-red-500/80 hover:text-red-500 text-xs font-bold px-2 py-1 transition"><i class="fa-solid fa-trash-can mr-1"></i> Delete</button>
             <div class="flex gap-2">
-              <button class="cancel-btn text-muted text-xs font-bold px-3 py-2 rounded-lg hover:bg-input transition">Cancel</button>
-              <button class="save-btn bg-accent text-on-accent text-xs font-bold px-4 py-2 rounded-lg shadow-lg hover:opacity-90 transition">Save</button>
+              <button class="cancel-btn min-h-11 text-muted text-xs font-bold px-3 py-2 rounded-lg hover:bg-input transition">Cancel</button>
+              <button class="save-btn min-h-11 bg-accent text-on-accent text-xs font-bold px-4 py-2 rounded-lg shadow-lg hover:opacity-90 transition">Save</button>
             </div>
           </div>
         </div>

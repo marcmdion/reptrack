@@ -202,13 +202,7 @@ export function initLogging() {
           (dateInputEl.value === getLocalDateId() ? '' : ` on ${logDate.toLocaleDateString()}`),
       );
 
-      if (!isCardio) {
-        document.getElementById('input-set-count').value = '1';
-        document.getElementById('input-reps').value = '';
-      }
-      document.getElementById('input-exercise').value = '';
-      document.getElementById('log-advice-1rm').textContent = '';
-      document.getElementById('log-recent-history').innerHTML = '';
+      document.getElementById('input-exercise').dispatchEvent(new Event('change'));
     } catch {
       showToast('Error saving workout', true);
     } finally {
