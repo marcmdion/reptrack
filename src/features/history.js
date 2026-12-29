@@ -220,7 +220,7 @@ function buildSetGroup(group, buildRow) {
 export function renderHistory(items) {
   const container = document.getElementById('history-list');
   if (items.length === 0) {
-    container.innerHTML = '<div class="text-center text-subtle mt-10 text-sm">No history yet.</div>';
+    container.innerHTML = '<div class="text-center text-subtle mt-10 text-sm">No history yet. Logged sessions will show up here.</div>';
     return;
   }
 

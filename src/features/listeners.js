@@ -9,7 +9,7 @@ import {
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
 import { firestoreListenErrorMessage, showToast } from '../lib/utils.js';
-import { updateChartData } from './chart.js';
+import { updateChartData, updateInsightsSummary } from './chart.js';
 import { renderHistory, renderSessionLogs } from './history.js';
 import { saveSessionName, syncSessionNameInput, getSelectedLogDateId } from './sessions.js';
 import { updateRecentExerciseChips } from './recent-exercises.js';
@@ -54,6 +54,7 @@ export function setupRealtimeListeners() {
         state.bodyweightCache = snapshot.docs.map((d) => ({ id: d.id, type: 'bodyweight', ...d.data() }));
         refreshHistoryView();
         fetchBodyWeightStatus();
+        updateInsightsSummary();
       },
       onListenError,
     ),

@@ -1,4 +1,5 @@
-@import '@fortawesome/fontawesome-free/css/all.min.css';
+@import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
+@import '@fortawesome/fontawesome-free/css/solid.min.css';
 
 @tailwind base;
 @tailwind components;
@@ -17,7 +18,7 @@
   --c-fg2: 229 231 235;
   --c-fg3: 209 213 219;
   --c-muted: 156 163 175;
-  --c-subtle: 114 121 135;
+  --c-subtle: 132 139 152;
   --c-faint: 75 85 99;
   --c-fainter: 55 65 81;
   --c-accent: 0 230 118;
@@ -42,12 +43,12 @@
   --c-fg2: 56 51 46;
   --c-fg3: 74 68 61;
   --c-muted: 99 91 82;
-  --c-subtle: 113 104 93;
+  --c-subtle: 96 88 78;
   --c-faint: 152 142 129;
   --c-fainter: 176 166 152;
-  --c-accent: 154 91 63;
+  --c-accent: 138 78 52;
   --c-on-accent: 248 244 238;
-  --c-warn: 140 102 24;
+  --c-warn: 120 86 16;
   --c-info: 74 93 115;
   --modal-bg: rgba(43, 39, 36, 0.4);
   --date-icon-filter: none;
@@ -67,12 +68,12 @@
   --c-fg2: 45 47 42;
   --c-fg3: 61 63 57;
   --c-muted: 87 89 80;
-  --c-subtle: 103 104 95;
+  --c-subtle: 90 91 83;
   --c-faint: 142 141 131;
   --c-fainter: 166 164 154;
   --c-accent: 61 107 74;
   --c-on-accent: 244 242 237;
-  --c-warn: 154 91 0;
+  --c-warn: 130 76 0;
   --c-info: 47 102 136;
   --modal-bg: rgba(31, 32, 29, 0.45);
   --date-icon-filter: none;

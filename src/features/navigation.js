@@ -9,7 +9,7 @@ import {
 import { armSoftBeep, confirmSoftBeep, disarmSoftBeep } from '../lib/softBeep.js';
 import { restFromStorageEvent, resumeRest, shouldStartPreset } from '../lib/restControl.js';
 import { timerRemainingSeconds } from '../lib/utils.js';
-import { ensureChartReady } from './chart.js';
+import { ensureChartReady, updateInsightsSummary } from './chart.js';
 
 async function maybeNotifyRestComplete() {
   if (!restNotificationsEnabled()) return;
@@ -226,6 +226,7 @@ export function initNavigation() {
         }
       });
       if (link.dataset.target === 'view-progress') {
+        updateInsightsSummary();
         await ensureChartReady();
         if (state.chartInstance) state.chartInstance.resize();
       }
