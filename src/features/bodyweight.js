@@ -1,5 +1,5 @@
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
-import { db } from '../lib/firebase.js';
+import { db } from '../lib/firestore.js';
 import { state } from '../lib/state.js';
 import { addUserDoc, updateUserDoc } from '../lib/writes.js';
 import { isPreviewSession } from '../lib/previewMode.js';

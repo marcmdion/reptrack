@@ -2,30 +2,41 @@ import './styles/main.css';
 
 import { registerSW } from 'virtual:pwa-register';
 import { initAuth } from './features/auth.js';
-import { initExercises, fetchUserExercises } from './features/exercises.js';
-import { initLogging } from './features/logging.js';
-import { initBodyweight, fetchBodyWeightStatus } from './features/bodyweight.js';
-import { setupRealtimeListeners, initSessionNameListener, initHistorySearch } from './features/listeners.js';
 import { initNavigation } from './features/navigation.js';
 import { initCollapsibleSections } from './features/collapsible.js';
-import { initPlan, loadProgramSettings } from './features/plan.js';
 import { initTheme } from './features/theme.js';
 
-initAuth(() => {
-  setupRealtimeListeners();
-  fetchUserExercises();
-  fetchBodyWeightStatus();
-  loadProgramSettings();
+let dataReady;
+
+function loadDataModules() {
+  dataReady ??= Promise.all([
+    import('./features/exercises.js'),
+    import('./features/logging.js'),
+    import('./features/bodyweight.js'),
+    import('./features/listeners.js'),
+    import('./features/plan.js'),
+  ]).then(([exercises, logging, bodyweight, listeners, plan]) => {
+    exercises.initExercises();
+    logging.initLogging();
+    bodyweight.initBodyweight();
+    listeners.initSessionNameListener();
+    listeners.initHistorySearch();
+    plan.initPlan();
+    return { exercises, bodyweight, listeners, plan };
+  });
+  return dataReady;
+}
+
+initAuth(async () => {
+  const { exercises, bodyweight, listeners, plan } = await loadDataModules();
+  listeners.setupRealtimeListeners();
+  exercises.fetchUserExercises();
+  bodyweight.fetchBodyWeightStatus();
+  plan.loadProgramSettings();
 });
 
-initExercises();
-initLogging();
-initBodyweight();
 initNavigation();
-initSessionNameListener();
-initHistorySearch();
 initCollapsibleSections();
-initPlan();
 initTheme();
 document.querySelector('[data-target="view-flexibility"]')?.addEventListener(
   'click',
@@ -36,7 +47,12 @@ document.querySelector('[data-target="view-flexibility"]')?.addEventListener(
 );
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) {
-  import('./preview.js').then((m) => m.bootPreview());
+  loadDataModules().then(() => import('./preview.js').then((m) => m.bootPreview()));
+} else {
+  // Paint the sign-in screen first, then fetch the Firestore modules.
+  requestAnimationFrame(() => {
+    void loadDataModules();
+  });
 }
 
 registerSW({

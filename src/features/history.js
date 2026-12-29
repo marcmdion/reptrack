@@ -139,7 +139,7 @@ function buildHistoryRow(item) {
       </div>
       <div class="flex items-center gap-3">
         <div class="text-xs font-mono text-muted">${isCardio ? `${escapeHtml(item.weight)} min` : item.weight === 'BW' ? '-' : `${(item.weight * item.reps * (item.setCount || 1)).toFixed(0)} kg`}</div>
-        <button type="button" class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center" aria-label="Edit log"><i class="fa-solid fa-pen"></i></button>
+        <button type="button" class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center" aria-label="${item.setIndex != null ? `Edit ${escapeHtml(item.exercise)} set ${item.setIndex + 1}` : `Edit ${escapeHtml(item.exercise)}`}"><i class="fa-solid fa-pen"></i></button>
       </div>
     `;
   } else if (item.type === 'bodyweight') {
@@ -167,7 +167,7 @@ function buildSessionRow(w) {
       <div class="text-xs text-subtle mt-0.5">${isCardio ? `${escapeHtml(w.weight)} mins` : `${escapeHtml(w.weight === 'BW' ? 'BW' : `${w.weight}kg`)} × ${escapeHtml(w.reps)}`}</div>
     </div>
     <div class="flex items-center gap-1">
-      <button type="button" class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center" aria-label="Edit log"><i class="fa-solid fa-pen"></i></button>
+      <button type="button" class="edit-log-btn text-muted hover:text-accent transition min-h-11 min-w-11 inline-flex items-center justify-center" aria-label="${w.setIndex != null ? `Edit ${escapeHtml(w.exercise)} set ${w.setIndex + 1}` : `Edit ${escapeHtml(w.exercise)}`}"><i class="fa-solid fa-pen"></i></button>
     </div>
   `;
 

@@ -114,7 +114,9 @@ export function showToast(msg, isError = false, action) {
     div.classList.add('whitespace-nowrap');
     div.append(button);
   }
-  (host || document.body).appendChild(div);
+  const root = host || document.body;
+  if (host) host.replaceChildren();
+  root.appendChild(div);
   const timeout = setTimeout(() => {
     if (action) {
       dismiss();

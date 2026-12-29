@@ -118,6 +118,18 @@ export function ignoreRepeatTap(loggedAt, now = Date.now(), windowMs = 700) {
   return loggedAt != null && now - loggedAt < windowMs;
 }
 
+/** Rest after a set, except the first half of a superset and the last set of the workout. */
+export function shouldStartRest({ supersetFirst, sessionFinished }) {
+  return !supersetFirst && !sessionFinished;
+}
+
+/** Latest extra-exercise log, used to fill or repeat that lift in one tap. */
+export function lastExtraLog(workouts, exercise) {
+  const row = (workouts || []).find((workout) => workout.exercise === exercise);
+  if (!row) return null;
+  return { weight: row.weight, reps: row.reps, setCount: row.setCount || 1 };
+}
+
 /** Loads and reps for a finished lift, e.g. "70kg × 10 · 10 · 9". */
 export function loggedSetLine(sets, each) {
   const rows = sets || [];

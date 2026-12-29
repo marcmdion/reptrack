@@ -1,7 +1,10 @@
 import { updateChartData, updateInsightsSummary } from './features/chart.js';
+import { updateExerciseDropdown } from './features/exercises.js';
 import { renderHistory, renderSessionLogs } from './features/history.js';
-import { showRestCompleteFlash, startRest } from './features/navigation.js';
+import { showRestCompleteFlash } from './features/navigation.js';
 import { primePlan } from './features/plan.js';
+import { updateRecentExerciseChips } from './features/recent-exercises.js';
+import { orderedDefaults } from './lib/constants.js';
 import { PROGRAM_ID, defaultStartDateId } from './lib/program.js';
 import { state } from './lib/state.js';
 import { getLocalDateId } from './lib/utils.js';
@@ -46,6 +49,15 @@ export function bootPreview() {
       weight: 40, reps: 10, setIndex: 0, programDay: 'upperA', targetReps: 10, targetSets: 3,
     }),
     {
+      id: 'extra-omni',
+      type: 'workout',
+      exercise: 'Omni Row',
+      weight: 30,
+      reps: 10,
+      setCount: 1,
+      timestamp: ts('2026-12-06'),
+    },
+    {
       id: 'manual-run',
       type: 'workout',
       exercise: 'Running',
@@ -65,6 +77,9 @@ export function bootPreview() {
     },
   ];
 
+  state.availableExercises = [...new Set([...orderedDefaults, ...state.workoutsCache.map((w) => w.exercise)])];
+  updateExerciseDropdown();
+  updateRecentExerciseChips();
   primePlan(defaultStartDateId(today));
   renderSessionLogs(state.workoutsCache);
   state.bodyweightCache = [

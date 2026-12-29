@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase.js';
+import { db } from '../lib/firestore.js';
 import { state } from '../lib/state.js';
 import { getLocalDateId, showToast } from '../lib/utils.js';
 import { detrainPlan, rampLine, welcomeLine } from '../lib/detraining.js';
@@ -22,8 +22,10 @@ import {
   setCircleKind,
   setLogKey,
   shortDayLabel,
+  shouldStartRest,
   typedWeight,
 } from '../lib/planView.js';
+import { applyPlanSwaps, swapChoices } from '../lib/swapView.js';
 import {
   PROGRAM_ID,
   dayKeyForDate,
@@ -44,6 +46,8 @@ const REST_SECONDS = 90;
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DETRAIN_DISMISS_KEY = 'reptrack-detrain-dismiss';
 const SKIP_KEY = 'reptrack-skipped';
+const SWAP_KEY = 'reptrack-swaps';
+let swapOpen = null;
 const claimedSets = new Set();
 const loggedAt = new Map();
 let setPointerDown = false;
@@ -117,6 +121,59 @@ function setSkipped(dateId, exercise, skipped) {
   writeSkipped(set);
 }
 
+function readSwaps() {
+  try {
+    return JSON.parse(localStorage.getItem(SWAP_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function writeSwaps(map) {
+  try {
+    localStorage.setItem(SWAP_KEY, JSON.stringify(map));
+  } catch {
+    // Private mode: the swap only lasts for this visit.
+  }
+}
+
+function swapsFor(dateId) {
+  return readSwaps()[dateId] || {};
+}
+
+function setSwap(dateId, original, next) {
+  const all = readSwaps();
+  const day = { ...(all[dateId] || {}) };
+  if (next) day[original] = next;
+  else delete day[original];
+  if (Object.keys(day).length) all[dateId] = day;
+  else delete all[dateId];
+  writeSwaps(all);
+}
+
+function planFor(dateId) {
+  const dayKey = currentDayKey(dateId);
+  const week = weekNumber(startDateId, dateId);
+  const plan = getDayPlan(dayKey, week);
+  return { ...plan, items: applyPlanSwaps(plan.items, swapsFor(dateId)) };
+}
+
+function sessionFinished(plan, dateId) {
+  let done = 0;
+  let total = 0;
+  for (const item of plan.items) {
+    if (!item.cardio && isSkipped(dateId, item.name)) continue;
+    if (item.cardio) {
+      total += 1;
+      if (todaysDocs(dateId, item.name).length) done += 1;
+    } else {
+      total += item.sets;
+      done += Math.min(item.sets, todaysDocs(dateId, item.name).length);
+    }
+  }
+  return total > 0 && done >= total;
+}
+
 function stampOf(date) {
   return { toDate: () => date };
 }
@@ -153,7 +210,7 @@ export async function loadProgramSettings() {
       }
       return;
     }
-    await setDoc(settingsRef(), { startDate: startDateId }, { merge: true });
+    if (!isPreviewSession()) await setDoc(settingsRef(), { startDate: startDateId }, { merge: true });
   } catch {
     renderPlan();
   }
@@ -228,7 +285,9 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
       targetReps: target.reps,
     };
     void addUserDoc('workouts', payload).then((ref) => {
-      if (!item.supersetFirst) startRestTimer();
+      const finished = sessionFinished(plan, dateId);
+      if (shouldStartRest({ supersetFirst: !!item.supersetFirst, sessionFinished: finished })) startRestTimer();
+      else if (finished) stopRest();
       ensureSessionName(dateId, plan.label);
       void refreshAfterLocalWrite().then(revealNextSet);
       lastSetUndo?.dismiss();
@@ -265,8 +324,10 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
   const localId = `local-${claim}`;
   const local = { id: localId, type: 'workout', pending: true, ...payload, timestamp: stampOf(payload.timestamp) };
   state.workoutsCache = [local, ...state.workoutsCache.filter((w) => w.id !== localId)];
-  const startedRest = !item.supersetFirst;
+  const finished = sessionFinished(plan, dateId);
+  const startedRest = shouldStartRest({ supersetFirst: !!item.supersetFirst, sessionFinished: finished });
   if (startedRest) startRestTimer();
+  else if (finished) stopRest();
   ensureSessionName(dateId, plan.label);
   void refreshAfterLocalWrite().then(revealNextSet);
   lastSetUndo?.dismiss();
@@ -380,6 +441,7 @@ function onCardioTap(plan, item, itemIndex, dateId) {
     if (existing) {
       await deleteUserDoc('workouts', existing.id);
       await refreshAfterLocalWrite();
+      showToast(`${item.name} removed`);
       return;
     }
     const payload = {
@@ -392,8 +454,10 @@ function onCardioTap(plan, item, itemIndex, dateId) {
       program: PROGRAM_ID,
       programDay: plan.key,
     };
+    let write;
     if (isPreviewSession()) {
-      await addUserDoc('workouts', payload);
+      write = addUserDoc('workouts', payload);
+      await write;
     } else {
       const local = {
         id: `local-${key}`,
@@ -403,14 +467,35 @@ function onCardioTap(plan, item, itemIndex, dateId) {
         timestamp: stampOf(payload.timestamp),
       };
       state.workoutsCache = [local, ...state.workoutsCache];
-      void addUserDoc('workouts', payload).catch(() => {
-        state.workoutsCache = state.workoutsCache.filter((w) => w.id !== local.id);
-        showToast('Error saving', true);
-        void refreshAfterLocalWrite();
-      });
+      write = addUserDoc('workouts', payload)
+        .then((ref) => {
+          local.id = ref.id;
+          return ref;
+        })
+        .catch(() => {
+          state.workoutsCache = state.workoutsCache.filter((w) => w.id !== local.id);
+          showToast('Error saving', true);
+          void refreshAfterLocalWrite();
+        });
     }
     ensureSessionName(dateId, plan.label);
     await refreshAfterLocalWrite();
+    if (sessionFinished(plan, dateId)) stopRest();
+    lastSetUndo?.dismiss();
+    lastSetUndo = {
+      id: todaysDocs(dateId, item.name)[0]?.id,
+      dismiss: showToast(`${item.name} done`, false, {
+        label: 'Undo',
+        run: () => {
+          void Promise.resolve(write).then((ref) => {
+            const id = ref?.id || todaysDocs(dateId, item.name)[0]?.id;
+            if (!id || String(id).startsWith('local-')) return;
+            return deleteUserDoc('workouts', id).then(() => refreshAfterLocalWrite());
+          });
+          showToast(`${item.name} removed`);
+        },
+      }),
+    };
   });
 }
 
@@ -597,6 +682,7 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   const last = lastSessionSets(state.workoutsCache, item.name, dateId, dateIdOf, 3);
   const line = last ? progressLine(last, target.weight, { each: !!item.each }) : '';
   if (line) row.append(el('div', 'text-xs text-muted mt-1 leading-snug', line));
+  if (item.swappedFrom) row.append(el('div', 'text-xs text-muted mt-1', `Swapped from ${item.swappedFrom}`));
   if (item.equip !== 'bw') row.append(detrainNote(item, dateId, target.weight, !allSetsLogged));
 
   const circles = el('div', 'flex gap-3 mt-3');
@@ -642,14 +728,50 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   });
   row.append(circles);
   if (!allSetsLogged) {
-    const skip = el('button', 'mt-2 min-h-11 min-w-11 px-3 text-xs font-semibold uppercase tracking-widest text-muted', 'Skip');
+    const actions = el('div', 'mt-2 flex flex-wrap gap-2');
+    const original = item.swappedFrom || item.name;
+    if (!docs.length) {
+      const swap = el('button', 'min-h-11 min-w-11 px-3 text-xs font-semibold uppercase tracking-widest text-muted', item.swappedFrom ? 'Swap back' : 'Swap');
+      swap.type = 'button';
+      swap.setAttribute('aria-label', item.swappedFrom ? `Swap ${item.name} back to ${original}` : `Swap ${item.name} today`);
+      swap.onclick = () => {
+        if (item.swappedFrom) {
+          setSwap(dateId, original, null);
+          swapOpen = null;
+          renderPlan();
+          return;
+        }
+        swapOpen = swapOpen === original ? null : original;
+        renderPlan();
+      };
+      actions.append(swap);
+    }
+    const skip = el('button', 'min-h-11 min-w-11 px-3 text-xs font-semibold uppercase tracking-widest text-muted', 'Skip');
     skip.type = 'button';
     skip.setAttribute('aria-label', `Skip ${item.name} today`);
     skip.onclick = () => {
       setSkipped(dateId, item.name, true);
       renderPlan();
     };
-    row.append(skip);
+    actions.append(skip);
+    row.append(actions);
+    if (swapOpen === original && !item.swappedFrom) {
+      const taken = plan.items.map((entry) => entry.name);
+      const choices = swapChoices(original, taken);
+      const picker = el('div', 'mt-2 flex flex-wrap gap-2');
+      if (!choices.length) picker.append(el('span', 'text-xs text-muted', 'No swap for this lift today.'));
+      choices.forEach((choice) => {
+        const btn = el('button', 'min-h-11 px-3 rounded-full bg-input text-fg text-sm font-semibold', choice);
+        btn.type = 'button';
+        btn.onclick = () => {
+          setSwap(dateId, original, choice);
+          swapOpen = null;
+          renderPlan();
+        };
+        picker.append(btn);
+      });
+      row.append(picker);
+    }
   }
   return { row, done, total: item.sets };
 }
@@ -783,7 +905,7 @@ export function renderPlan() {
   const dayKey = currentDayKey(dateId);
   const week = weekNumber(startDateId, dateId);
   const beforeStart = dateId < startDateId;
-  const plan = getDayPlan(dayKey, week);
+  const plan = planFor(dateId);
 
   titleEl.textContent = plan.label;
   weekEl.textContent = beforeStart ? 'Not started' : `Week ${week}`;

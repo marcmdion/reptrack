@@ -16,3 +16,9 @@ export function nextMobilityIndex(index, length) {
 export function mobilityStartIndex(running, index) {
   return running && index >= 0 ? index : 0;
 }
+
+/** Previous routine index, or null when this is the first exercise. */
+export function previousMobilityIndex(index) {
+  const prev = Number(index) - 1;
+  return prev >= 0 ? prev : null;
+}
