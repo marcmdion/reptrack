@@ -1,5 +1,5 @@
 import { flexRoutines } from '../lib/constants.js';
-import { storedMobilitySeconds } from '../lib/mobilityView.js';
+import { mobilityStartIndex, nextMobilityIndex, storedMobilitySeconds } from '../lib/mobilityView.js';
 
 const SECONDS_KEY = 'reptrack-mobility-seconds';
 
@@ -120,6 +120,7 @@ function render() {
     b.className = Number(b.dataset.time) === run.seconds ? TIME_ON : TIME_OFF;
   });
   document.getElementById('flex-timer-cancel').classList.toggle('hidden', !running);
+  document.getElementById('flex-timer-next')?.classList.toggle('hidden', !running);
 
   const status = document.getElementById('flex-timer-status');
   const display = document.getElementById('flex-timer-display');
@@ -146,7 +147,7 @@ function render() {
     const done = run.done.has(i);
     const row = document.createElement('button');
     row.type = 'button';
-    row.className = `w-full min-h-11 flex items-center gap-4 py-3 px-2 -mx-2 text-left border-b last:border-0 transition-colors ${
+    row.className = `w-full min-h-11 flex items-center gap-4 py-3 px-2 text-left border-b last:border-0 transition-colors ${
       active ? `rounded-xl border-transparent ${run.phase === 'work' ? 'bg-accent/10' : 'bg-input'}` : 'border-line-soft'
     }`;
     row.setAttribute('aria-label', `Start timer from ${ex}`);
@@ -182,8 +183,22 @@ function render() {
   }
 }
 
+function skipAhead() {
+  if (run.phase !== 'work' && run.phase !== 'gap') return;
+  if (run.phase === 'work') run.done.add(run.index);
+  const next = nextMobilityIndex(run.index, exercises().length);
+  if (next == null) {
+    finish();
+    return;
+  }
+  startPhase('work', next, run.seconds || DEFAULT_SECONDS);
+}
+
 function selectRoutine(n) {
   if (run.routine === n) return;
+  if (run.phase === 'work' || run.phase === 'gap') {
+    if (!confirm('End this routine and switch?')) return;
+  }
   stop();
   run.routine = n;
   render();
@@ -200,10 +215,11 @@ export function initMobility() {
       } catch {
         // Private mode: duration just won't be remembered.
       }
-      startAt(0);
+      startAt(mobilityStartIndex(run.phase === 'work' || run.phase === 'gap', run.index));
     }),
   );
   document.getElementById('flex-timer-cancel').addEventListener('click', stop);
+  document.getElementById('flex-timer-next')?.addEventListener('click', skipAhead);
   // Screen lock is released when the app is hidden; take it back on return
   const catchUp = () => {
     if (document.visibilityState === 'hidden') return;

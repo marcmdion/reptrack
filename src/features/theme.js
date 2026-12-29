@@ -1,4 +1,3 @@
-import { applyChartTheme } from './chart.js';
 
 const STORAGE_KEY = 'reptrack-theme';
 // meta = browser bar color; swatch = [background, accent] shown in the menu
@@ -18,7 +17,7 @@ function applyTheme(theme) {
   if (t === 'dark') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEMES[t].meta);
-  applyChartTheme();
+  void import('./chart.js').then((m) => m.applyChartTheme());
   renderMenu();
 }
 
@@ -33,7 +32,7 @@ function renderMenu() {
     item.setAttribute('role', 'menuitemradio');
     item.setAttribute('aria-checked', String(key === current));
     item.dataset.theme = key;
-    item.className = `w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left transition ${
+    item.className = `w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left transition ${
       key === current ? 'bg-input text-fg font-semibold' : 'text-fg2 hover:bg-input'
     }`;
     const swatch = document.createElement('span');

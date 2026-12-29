@@ -1,6 +1,5 @@
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
+import { deleteUserDoc, setUserDoc } from '../lib/writes.js';
 import { getLocalDateId } from '../lib/utils.js';
 
 export function getSelectedLogDateId() {
@@ -20,13 +19,12 @@ export function syncSessionNameInput() {
 export async function saveSessionName(dateId, rawName) {
   if (!state.currentUser) return;
   const val = rawName.trim();
-  const ref = doc(db, 'users', state.currentUser.uid, 'sessions', dateId);
 
   if (val && val !== dateId) {
-    await setDoc(ref, { name: val, dateId }, { merge: true });
+    await setUserDoc('sessions', dateId, { name: val, dateId }, { merge: true });
     state.sessionsCache[dateId] = val;
   } else {
-    await deleteDoc(ref);
+    await deleteUserDoc('sessions', dateId);
     delete state.sessionsCache[dateId];
   }
 }

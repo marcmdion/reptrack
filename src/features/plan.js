@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
 import { getLocalDateId, showToast } from '../lib/utils.js';
@@ -6,15 +6,21 @@ import { detrainPlan, rampLine, welcomeLine } from '../lib/detraining.js';
 import { createHoldRepeat, holdSchedule } from '../lib/holdRepeat.js';
 import { isPersonalRecord, progressLine } from '../lib/progress.js';
 import { cardioExercises } from '../lib/constants.js';
+import { addUserDoc, deleteUserDoc, updateUserDoc } from '../lib/writes.js';
+import { isPreviewSession } from '../lib/previewMode.js';
 import {
+  alreadyLoggedSet,
   formatKg,
+  ignoreRepeatTap,
   logDate,
+  loggedSetLine,
   canUndoLoggedSet,
   mergeTarget,
   mondayFirstOrder,
   progressSummary,
   resolveDayKey,
   setCircleKind,
+  setLogKey,
   shortDayLabel,
   typedWeight,
 } from '../lib/planView.js';
@@ -37,6 +43,10 @@ import { getSelectedLogDateId, saveSessionName } from './sessions.js';
 const REST_SECONDS = 90;
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DETRAIN_DISMISS_KEY = 'reptrack-detrain-dismiss';
+const SKIP_KEY = 'reptrack-skipped';
+const claimedSets = new Set();
+const loggedAt = new Map();
+let setPointerDown = false;
 
 function readDismissed() {
   try {
@@ -74,8 +84,57 @@ const pending = new Set();
 let lastSetUndo;
 
 const settingsRef = () => doc(db, 'users', state.currentUser.uid, 'settings', 'program');
-const workoutsRef = () => collection(db, 'users', state.currentUser.uid, 'workouts');
 const dateIdOf = (w) => (w.timestamp ? getLocalDateId(w.timestamp.toDate()) : null);
+
+function readSkipped() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(SKIP_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
+
+function writeSkipped(set) {
+  try {
+    localStorage.setItem(SKIP_KEY, JSON.stringify([...set]));
+  } catch {
+    // Private mode: skip only lasts for this visit.
+  }
+}
+
+function skipId(dateId, exercise) {
+  return `${dateId}|${exercise}`;
+}
+
+function isSkipped(dateId, exercise) {
+  return readSkipped().has(skipId(dateId, exercise));
+}
+
+function setSkipped(dateId, exercise, skipped) {
+  const set = readSkipped();
+  if (skipped) set.add(skipId(dateId, exercise));
+  else set.delete(skipId(dateId, exercise));
+  writeSkipped(set);
+}
+
+function stampOf(date) {
+  return { toDate: () => date };
+}
+
+async function refreshAfterLocalWrite() {
+  const { renderSessionLogs, renderHistory } = await import('./history.js');
+  renderSessionLogs(state.workoutsCache);
+  renderHistory([...state.workoutsCache, ...state.bodyweightCache]);
+  renderPlan();
+}
+
+function revealNextSet() {
+  const next = document.querySelector('#plan-body button[aria-label^="Log "]');
+  if (!next) return;
+  const cover = document.getElementById('above-nav')?.getBoundingClientRect().top ?? window.innerHeight;
+  if (next.getBoundingClientRect().bottom <= cover - 8) return;
+  next.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
 
 export async function loadProgramSettings() {
   if (!state.currentUser) return;
@@ -147,11 +206,14 @@ async function withPending(key, fn, onError = () => showToast('Error saving', tr
 }
 
 function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
-  const existing = todaysDocs(dateId, item.name).some((w) => w.setIndex === setIndex);
-  if (existing) return;
+  const docs = todaysDocs(dateId, item.name);
+  if (alreadyLoggedSet(claimedSets, docs, dateId, item.name, setIndex)) return;
   const uid = state.currentUser.uid;
-  withPending(key, async () => {
-    const ref = await addDoc(workoutsRef(), {
+  const claim = setLogKey(dateId, item.name, setIndex);
+  claimedSets.add(claim);
+  loggedAt.set(claim, Date.now());
+  if (isPreviewSession()) {
+    const payload = {
       exercise: item.name,
       weight: target.weight,
       plannedWeight: target.weight,
@@ -164,34 +226,93 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
       setIndex,
       targetSets: item.sets,
       targetReps: target.reps,
-    });
-    if (state.currentUser?.uid !== uid) return;
-    const startedRest = !item.supersetFirst;
-    if (startedRest) startRestTimer();
-    ensureSessionName(dateId, plan.label);
-    lastSetUndo?.dismiss();
-    lastSetUndo = {
-      id: ref.id,
-      dismiss: showToast(`Set ${setIndex + 1} logged`, false, {
-        label: 'Undo',
-        run: () => {
-          const logged = state.workoutsCache.find((w) => w.id === ref.id);
-          if (state.currentUser?.uid !== uid || !canUndoLoggedSet(logged, target)) return;
-          if (startedRest) stopRest();
-          withPending(key, async () => {
-            await deleteDoc(ref);
-            showToast('Set removed');
-          });
-        },
-      }),
     };
-  });
+    void addUserDoc('workouts', payload).then((ref) => {
+      if (!item.supersetFirst) startRestTimer();
+      ensureSessionName(dateId, plan.label);
+      void refreshAfterLocalWrite().then(revealNextSet);
+      lastSetUndo?.dismiss();
+      lastSetUndo = {
+        id: ref.id,
+        dismiss: showToast(`Set ${setIndex + 1} logged`, false, {
+          label: 'Undo',
+          run: () => {
+            claimedSets.delete(claim);
+            loggedAt.delete(claim);
+            void deleteUserDoc('workouts', ref.id).then(() => refreshAfterLocalWrite());
+            if (!item.supersetFirst) stopRest();
+            showToast('Set removed');
+          },
+        }),
+      };
+    });
+    return;
+  }
+  const payload = {
+    exercise: item.name,
+    weight: target.weight,
+    plannedWeight: target.weight,
+    reps: target.reps,
+    setCount: 1,
+    timestamp: logDate(dateId, itemIndex),
+    dateStr: logDate(dateId, 0).toLocaleDateString(),
+    program: PROGRAM_ID,
+    programDay: plan.key,
+    setIndex,
+    targetSets: item.sets,
+    targetReps: target.reps,
+  };
+  const localId = `local-${claim}`;
+  const local = { id: localId, type: 'workout', pending: true, ...payload, timestamp: stampOf(payload.timestamp) };
+  state.workoutsCache = [local, ...state.workoutsCache.filter((w) => w.id !== localId)];
+  const startedRest = !item.supersetFirst;
+  if (startedRest) startRestTimer();
+  ensureSessionName(dateId, plan.label);
+  void refreshAfterLocalWrite().then(revealNextSet);
+  lastSetUndo?.dismiss();
+
+  let savedId = localId;
+  let cancelled = false;
+  const write = addUserDoc('workouts', payload)
+    .then((ref) => {
+      savedId = ref.id;
+      local.id = ref.id;
+      if (cancelled) return deleteUserDoc('workouts', ref.id);
+      return ref;
+    })
+    .catch(() => {
+      claimedSets.delete(claim);
+      state.workoutsCache = state.workoutsCache.filter((w) => w.id !== localId && w.id !== savedId);
+      void refreshAfterLocalWrite();
+      showToast('Error saving', true);
+    });
+
+  lastSetUndo = {
+    id: localId,
+    dismiss: showToast(`Set ${setIndex + 1} logged`, false, {
+      label: 'Undo',
+      run: () => {
+        const logged = state.workoutsCache.find((w) => w.id === savedId || w.id === localId);
+        if (state.currentUser?.uid !== uid || !canUndoLoggedSet(logged, target)) return;
+        if (startedRest) stopRest();
+        cancelled = true;
+        claimedSets.delete(claim);
+        loggedAt.delete(claim);
+        state.workoutsCache = state.workoutsCache.filter((w) => w.id !== savedId && w.id !== localId);
+        void refreshAfterLocalWrite();
+        void write.then(() => {
+          if (savedId !== localId) return deleteUserDoc('workouts', savedId);
+        });
+        showToast('Set removed');
+      },
+    }),
+  };
 }
 
 function editSet(item, set, key, chipId, savedWeight) {
   if (pending.has(key)) return;
   const uid = state.currentUser.uid;
-  const ref = doc(workoutsRef(), set.id);
+  const setId = set.id;
   const dialog = document.getElementById('plan-set-editor');
   const form = document.getElementById('plan-set-form');
   const weight = document.getElementById('plan-set-weight');
@@ -231,14 +352,17 @@ function editSet(item, set, key, chipId, savedWeight) {
 
   form.onsubmit = (event) => {
     event.preventDefault();
-    writeSet(() => updateDoc(ref, {
+    writeSet(() => updateUserDoc('workouts', setId, {
       weight: bodyweight ? set.weight : weight.valueAsNumber,
       reps: reps.valueAsNumber,
       // Older sets stored only the actual weight, so retain the current saved plan on first edit.
       plannedWeight: set.plannedWeight ?? savedWeight,
-    }), 'Set updated');
+    }).then(() => refreshAfterLocalWrite()), 'Set updated');
   };
-  remove.onclick = () => writeSet(() => deleteDoc(ref), 'Set removed');
+  remove.onclick = () => writeSet(() => deleteUserDoc('workouts', setId).then(() => {
+    claimedSets.delete(setLogKey(getSelectedLogDateId(), item.name, set.setIndex));
+    return refreshAfterLocalWrite();
+  }), 'Set removed');
   cancel.onclick = () => dialog.close();
   dialog.oncancel = (event) => {
     if (pending.has(key)) event.preventDefault();
@@ -250,12 +374,15 @@ function editSet(item, set, key, chipId, savedWeight) {
 
 function onCardioTap(plan, item, itemIndex, dateId) {
   const existing = todaysDocs(dateId, item.name)[0];
-  withPending(`${dateId}|${item.name}`, async () => {
+  const key = `${dateId}|${item.name}`;
+  if (pending.has(key)) return;
+  withPending(key, async () => {
     if (existing) {
-      await deleteDoc(doc(workoutsRef(), existing.id));
+      await deleteUserDoc('workouts', existing.id);
+      await refreshAfterLocalWrite();
       return;
     }
-    await addDoc(workoutsRef(), {
+    const payload = {
       exercise: item.name,
       weight: item.minutes,
       reps: 0,
@@ -264,8 +391,26 @@ function onCardioTap(plan, item, itemIndex, dateId) {
       dateStr: logDate(dateId, 0).toLocaleDateString(),
       program: PROGRAM_ID,
       programDay: plan.key,
-    });
+    };
+    if (isPreviewSession()) {
+      await addUserDoc('workouts', payload);
+    } else {
+      const local = {
+        id: `local-${key}`,
+        type: 'workout',
+        pending: true,
+        ...payload,
+        timestamp: stampOf(payload.timestamp),
+      };
+      state.workoutsCache = [local, ...state.workoutsCache];
+      void addUserDoc('workouts', payload).catch(() => {
+        state.workoutsCache = state.workoutsCache.filter((w) => w.id !== local.id);
+        showToast('Error saving', true);
+        void refreshAfterLocalWrite();
+      });
+    }
     ensureSessionName(dateId, plan.label);
+    await refreshAfterLocalWrite();
   });
 }
 
@@ -332,7 +477,8 @@ function setCircle(reps, targetReps, label) {
     'w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold transition active:scale-95 select-none';
   const kind = setCircleKind(reps, targetReps);
   if (kind === 'empty') {
-    btn.className = `${base} bg-input border border-raised text-muted`;
+    btn.className = `${base} bg-input border-2 border-muted text-muted`;
+    btn.textContent = targetReps;
   } else if (kind === 'hit') {
     btn.className = `${base} bg-accent text-on-accent`;
     btn.innerHTML = '<i class="fa-solid fa-check"></i>';
@@ -345,6 +491,19 @@ function setCircle(reps, targetReps, label) {
 
 function renderLiftRow(plan, item, index, liftNumber, dateId) {
   const row = el('div', 'py-4 border-b border-line-soft last:border-0');
+  if (isSkipped(dateId, item.name)) {
+    const skipped = el('div', 'flex items-center justify-between gap-3');
+    skipped.append(el('div', 'text-sm font-semibold text-muted', `${liftNumber}. ${item.name}`));
+    const undo = el('button', 'min-h-11 px-3 rounded-full bg-input text-fg text-sm font-semibold', 'Undo skip');
+    undo.type = 'button';
+    undo.onclick = () => {
+      setSkipped(dateId, item.name, false);
+      renderPlan();
+    };
+    skipped.append(undo);
+    row.append(skipped);
+    return { row, done: 0, total: 0 };
+  }
   const docs = todaysDocs(dateId, item.name).sort((a, b) => a.setIndex - b.setIndex);
   const target = targetFor(item, dateId, docs);
   const sets = Array.from({ length: item.sets }, (_, index) => docs.find((set) => set.setIndex === index));
@@ -352,15 +511,15 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   const history = state.workoutsCache.filter((w) => w.exercise === item.name);
   const pr = sets.some((set) => set && isPersonalRecord(set, history.filter((w) => w.id !== set.id)));
 
-  const top = el('div', 'flex justify-between items-start gap-3');
-  const info = el('div', 'min-w-0');
+  const top = el('div', 'flex flex-wrap items-start justify-between gap-2');
+  const info = el('div', 'min-w-[10rem] flex-1');
   const title = el('div', 'text-sm font-semibold text-fg2 flex flex-wrap items-center gap-2');
   title.append(document.createTextNode(`${liftNumber}. ${item.name}`));
   if (pr) title.append(el('span', 'pr-badge rounded-full bg-accent text-on-accent text-xs font-bold px-2 py-0.5', 'PR'));
   info.append(title);
 
   const meta = el('div', 'text-xs mt-1 flex flex-wrap gap-x-2');
-  meta.append(el('span', 'text-muted font-mono', `${item.sets} × ${target.reps}${item.note ? ` (${item.note})` : ''}`));
+  meta.append(el('span', 'text-muted font-mono', `${item.sets} × ${target.reps}${item.each ? ' ea' : ''}${item.note ? ` (${item.note})` : ''}`));
   if (item.superset) {
     const text = item.supersetFirst ? `No rest, go to ${item.superset}` : `Superset w/ ${item.superset}`;
     meta.append(el('span', 'text-info', text));
@@ -368,7 +527,7 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   info.append(meta);
   top.append(info);
 
-  const rightCol = el('div', 'flex flex-col items-end shrink-0 gap-1');
+  const rightCol = el('div', 'flex items-center justify-end gap-2 ml-auto');
   if (!allSetsLogged && target.weight !== 'BW') {
     const weightBox = el('div', 'flex items-center gap-1');
     const minus = el('button', 'w-11 h-11 rounded-full bg-input text-muted hover:text-fg text-sm select-none');
@@ -406,6 +565,7 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
     field.addEventListener('blur', () => {
       commitTyped();
       setTimeout(() => {
+        if (setPointerDown) return;
         if (document.activeElement?.dataset?.nextWeight) return;
         renderPlan();
       }, 0);
@@ -424,10 +584,12 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
     bindStepper(minus, () => apply(-1));
     bindStepper(plus, () => apply(1));
     weightBox.append(minus, field, plus);
-    if (item.each) weightBox.append(el('span', 'text-xs text-muted', 'ea'));
     rightCol.append(el('span', 'text-xs uppercase tracking-widest text-muted', 'Next set'), weightBox);
   } else if (!allSetsLogged) {
     rightCol.append(el('span', 'text-sm font-bold text-fg', 'BW'));
+  } else {
+    const logged = docs.filter(Boolean);
+    if (logged.length) rightCol.append(el('span', 'text-sm font-semibold text-fg', loggedSetLine(logged, item.each)));
   }
 
   top.append(rightCol);
@@ -446,10 +608,24 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
       ? `Edit ${label}, ${formatKg(d.weight, item.each)}, ${d.reps} reps`
       : `Log ${label}, ${formatKg(target.weight, item.each)}, ${target.reps} reps`);
     btn.id = `plan-${plan.key}-${index}-set-${s}`;
+    btn.addEventListener('pointerdown', () => {
+      setPointerDown = true;
+    });
+    btn.addEventListener('pointerup', () => {
+      setTimeout(() => {
+        setPointerDown = false;
+      }, 0);
+    });
+    btn.addEventListener('pointercancel', () => {
+      setPointerDown = false;
+    });
     if (d) {
       done++;
       btn.title = `${formatKg(d.weight, item.each)} × ${d.reps}`;
-      btn.onclick = () => editSet(item, d, key, btn.id, target.savedWeight);
+      btn.onclick = () => {
+        if (ignoreRepeatTap(loggedAt.get(setLogKey(dateId, item.name, s)))) return;
+        editSet(item, d, key, btn.id, target.savedWeight);
+      };
     } else {
       btn.onclick = () => {
         const typedField = row.querySelector('input[data-next-weight]');
@@ -465,6 +641,16 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
     circles.append(btn);
   });
   row.append(circles);
+  if (!allSetsLogged) {
+    const skip = el('button', 'mt-2 min-h-11 min-w-11 px-3 text-xs font-semibold uppercase tracking-widest text-muted', 'Skip');
+    skip.type = 'button';
+    skip.setAttribute('aria-label', `Skip ${item.name} today`);
+    skip.onclick = () => {
+      setSkipped(dateId, item.name, true);
+      renderPlan();
+    };
+    row.append(skip);
+  }
   return { row, done, total: item.sets };
 }
 
@@ -538,10 +724,10 @@ function renderDayPicker(container, dateId, activeKey) {
     const active = key === activeKey;
     const isNatural = key === naturalKey;
     btn.className = `flex flex-col items-center justify-center min-h-11 rounded-xl text-xs font-semibold uppercase tracking-wide transition ${
-      active ? 'bg-fg text-bg' : isNatural ? 'bg-input text-fg' : 'bg-surface text-subtle hover:text-fg'
+      active ? 'bg-fg text-bg' : isNatural ? 'bg-input text-fg' : 'bg-surface text-muted hover:text-fg'
     }`;
     btn.append(el('span', 'text-xs', DAY_LETTERS[dow]));
-    btn.append(el('span', 'opacity-70 normal-case', shortDayLabel(programDays[key].label)));
+    btn.append(el('span', 'normal-case', shortDayLabel(programDays[key].label)));
     btn.onclick = () => {
       dayOverride = { dateId, dayKey: key };
       renderPlan();
@@ -632,7 +818,7 @@ export function renderPlan() {
 
   const summary = progressSummary(done, total);
   progress.append(el('span', summary.finished ? 'text-accent' : 'text-subtle', summary.text));
-  if (plan.items.some((item) => !item.cardio)) {
+  if (done > 0 && plan.items.some((item) => !item.cardio)) {
     progress.append(el('span', 'text-muted normal-case tracking-normal', 'Tap a completed set to edit.'));
   }
 }

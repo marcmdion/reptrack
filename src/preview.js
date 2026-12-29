@@ -67,11 +67,15 @@ export function bootPreview() {
 
   primePlan(defaultStartDateId(today));
   renderSessionLogs(state.workoutsCache);
-  renderHistory([...state.workoutsCache]);
+  state.bodyweightCache = [
+    { id: 'bw-3', type: 'bodyweight', weight: 79.4, timestamp: ts(ago(3)) },
+    { id: 'bw-2', type: 'bodyweight', weight: 79.6, timestamp: ts(ago(10)) },
+    { id: 'bw-1', type: 'bodyweight', weight: 80.2, timestamp: ts(ago(21)) },
+  ];
+  renderHistory([...state.workoutsCache, ...state.bodyweightCache]);
   updateChartData(state.workoutsCache);
   updateInsightsSummary();
 
   const mode = new URLSearchParams(location.search).get('preview');
   if (mode === 'done') showRestCompleteFlash();
-  else startRest(75);
 }

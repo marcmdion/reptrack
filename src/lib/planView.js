@@ -84,3 +84,46 @@ export function canUndoLoggedSet(logged, expected) {
   if (!logged) return true;
   return logged.weight === expected.weight && logged.reps === expected.reps;
 }
+
+export function setLogKey(dateId, exercise, setIndex) {
+  return `${dateId}|${exercise}|${setIndex}`;
+}
+
+/** True when this set is already on screen or still waiting for the snapshot. */
+export function alreadyLoggedSet(claimed, docs, dateId, exercise, setIndex) {
+  if (claimed?.has(setLogKey(dateId, exercise, setIndex))) return true;
+  return (docs || []).some((doc) => doc.setIndex === setIndex);
+}
+
+/** Keep optimistic local sets until the snapshot returns the same day, lift and set. */
+export function mergePendingWorkouts(snapshot, pending, dateIdOf) {
+  const extras = [];
+  for (const local of pending || []) {
+    if (!local?.pending) continue;
+    const dateId = dateIdOf(local);
+    const match = (snapshot || []).some(
+      (w) => dateIdOf(w) === dateId && w.exercise === local.exercise && w.setIndex === local.setIndex,
+    );
+    if (!match) extras.push(local);
+  }
+  return [...extras, ...(snapshot || [])];
+}
+
+export function logsLabel(count) {
+  return count === 1 ? '1 log' : `${count} logs`;
+}
+
+/** A second tap right after logging should not open the editor. */
+export function ignoreRepeatTap(loggedAt, now = Date.now(), windowMs = 700) {
+  return loggedAt != null && now - loggedAt < windowMs;
+}
+
+/** Loads and reps for a finished lift, e.g. "70kg × 10 · 10 · 9". */
+export function loggedSetLine(sets, each) {
+  const rows = sets || [];
+  if (!rows.length) return '';
+  const fmt = (weight) => (weight === 'BW' ? 'BW' : `${weight}kg${each ? ' ea' : ''}`);
+  const weights = [...new Set(rows.map((set) => set.weight))];
+  if (weights.length === 1) return `${fmt(weights[0])} × ${rows.map((set) => set.reps).join(' · ')}`;
+  return rows.map((set) => `${fmt(set.weight)}×${set.reps}`).join(', ');
+}

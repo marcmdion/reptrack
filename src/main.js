@@ -5,12 +5,11 @@ import { initAuth } from './features/auth.js';
 import { initExercises, fetchUserExercises } from './features/exercises.js';
 import { initLogging } from './features/logging.js';
 import { initBodyweight, fetchBodyWeightStatus } from './features/bodyweight.js';
-import { setupRealtimeListeners, initSessionNameListener } from './features/listeners.js';
+import { setupRealtimeListeners, initSessionNameListener, initHistorySearch } from './features/listeners.js';
 import { initNavigation } from './features/navigation.js';
 import { initCollapsibleSections } from './features/collapsible.js';
 import { initPlan, loadProgramSettings } from './features/plan.js';
 import { initTheme } from './features/theme.js';
-import { initMobility } from './features/mobility.js';
 
 initAuth(() => {
   setupRealtimeListeners();
@@ -24,10 +23,17 @@ initLogging();
 initBodyweight();
 initNavigation();
 initSessionNameListener();
+initHistorySearch();
 initCollapsibleSections();
 initPlan();
 initTheme();
-initMobility();
+document.querySelector('[data-target="view-flexibility"]')?.addEventListener(
+  'click',
+  () => {
+    import('./features/mobility.js').then((m) => m.initMobility());
+  },
+  { once: true },
+);
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) {
   import('./preview.js').then((m) => m.bootPreview());

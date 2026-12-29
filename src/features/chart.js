@@ -1,7 +1,7 @@
 import { cardioExercises, chartColors } from '../lib/constants.js';
-import { chartDateIds, chartDateLabel, chartSpansYears, exerciseSelectKey, shouldRebuildExerciseSelect } from '../lib/chartView.js';
+import { chartDateIds, chartDateLabel, chartSpansYears, exerciseSelectKey, overviewChartItems, overviewWorkouts, shouldRebuildExerciseSelect } from '../lib/chartView.js';
 import { normalizeExerciseName, uniqueCanonicalExerciseNames, workoutsForExercise } from '../lib/exerciseNames.js';
-import { insightsSummary, sessionDaysThisWeek } from '../lib/insightsView.js';
+import { insightsSummary, latestBodyWeight, sessionDaysThisWeek, sessionsInLastWeeks } from '../lib/insightsView.js';
 import { getLocalDateId } from '../lib/utils.js';
 import { state } from '../lib/state.js';
 
@@ -67,7 +67,7 @@ function initChart() {
         },
       },
       scales: {
-        y: { border: { display: false }, grid: { drawBorder: false } },
+        y: { border: { display: false }, grid: { drawBorder: false }, grace: '8%' },
         x: { border: { display: false }, grid: { display: false } },
       },
     },
@@ -99,9 +99,11 @@ export async function ensureChartReady() {
 export function updateInsightsSummary() {
   const el = document.getElementById('insights-summary');
   if (!el) return;
-  const last = state.bodyweightCache[0];
+  const last = latestBodyWeight(state.bodyweightCache);
+  const todayId = getLocalDateId();
   el.textContent = insightsSummary({
-    sessionCount: sessionDaysThisWeek(state.workoutsCache, getLocalDateId()),
+    sessionCount: sessionDaysThisWeek(state.workoutsCache, todayId),
+    recentCount: sessionsInLastWeeks(state.workoutsCache, todayId, 4),
     lastBodyWeight: last?.weight ?? null,
   });
 }
@@ -132,7 +134,7 @@ export function updateChartData(workouts) {
   if (previousSel && (previousSel === 'All' || previousSel === 'Body Weight' || exercises.includes(previousCanon))) {
     exerciseSelect.value = previousCanon === previousSel ? previousSel : previousCanon;
   } else if (!state.chartDefaultApplied && workouts.length > 0) {
-    exerciseSelect.value = normalizeExerciseName(workouts[0].exercise);
+    exerciseSelect.value = 'All';
     state.chartDefaultApplied = true;
   } else if (!exerciseSelect.value) {
     exerciseSelect.value = 'All';
@@ -144,9 +146,10 @@ export function updateChartData(workouts) {
 export function renderChart(targetExercise) {
   if (!state.chartInstance) return;
   const emptyState = document.getElementById('chart-empty-state');
+  const overview = overviewWorkouts(state.allWorkoutsCache);
   const relData =
     targetExercise === 'All'
-      ? [...state.allWorkoutsCache, ...state.bodyweightCache]
+      ? overviewChartItems(state.allWorkoutsCache, state.bodyweightCache)
       : targetExercise === 'Body Weight'
         ? state.bodyweightCache
         : workoutsForExercise(state.allWorkoutsCache, targetExercise);
@@ -156,6 +159,13 @@ export function renderChart(targetExercise) {
     state.chartInstance.data.datasets = [];
     state.chartInstance.update();
     emptyState?.classList.remove('hidden');
+    const copy = document.getElementById('chart-empty-copy');
+    if (copy) {
+      copy.textContent =
+        targetExercise === 'Body Weight'
+          ? 'Log body weight to see the trend.'
+          : 'Log workouts to see your progress chart.';
+    }
     ['stat-est-1rm', 'stat-max-weight', 'stat-total-volume', 'stat-total-reps'].forEach(
       (id) => (document.getElementById(id).textContent = '-'),
     );
@@ -172,7 +182,7 @@ export function renderChart(targetExercise) {
 
   if (targetExercise !== 'Body Weight') {
     const exList =
-      targetExercise === 'All' ? uniqueCanonicalExerciseNames(state.allWorkoutsCache) : [normalizeExerciseName(targetExercise)];
+      targetExercise === 'All' ? uniqueCanonicalExerciseNames(overview) : [normalizeExerciseName(targetExercise)];
     exList.forEach((ex, i) => {
       const map = {};
       workoutsForExercise(state.allWorkoutsCache, ex)
@@ -195,7 +205,7 @@ export function renderChart(targetExercise) {
     });
   }
 
-  if (targetExercise === 'All' || targetExercise === 'Body Weight') {
+  if (targetExercise === 'Body Weight') {
     const map = {};
     state.bodyweightCache.forEach((bw) => {
       if (bw.timestamp)
@@ -219,13 +229,25 @@ export function renderChart(targetExercise) {
   state.chartInstance.update();
 
   if (targetExercise === 'All' || targetExercise === 'Body Weight') {
-    ['stat-est-1rm', 'stat-max-weight', 'stat-total-volume', 'stat-total-reps'].forEach(
-      (id) => (document.getElementById(id).textContent = '-'),
-    );
-    document.querySelector('#stat-max-weight').previousElementSibling.textContent = 'Peak Load';
-    if (targetExercise === 'Body Weight' && datasets[0].data.filter((n) => n).length) {
-      document.getElementById('stat-max-weight').textContent = `${datasets[0].data.filter((n) => n).pop()}kg`;
-      document.querySelector('#stat-max-weight').previousElementSibling.textContent = 'Current Weight';
+    const todayId = getLocalDateId();
+    const last = latestBodyWeight(state.bodyweightCache);
+    document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'This Week';
+    document.getElementById('stat-est-1rm').textContent = String(sessionDaysThisWeek(state.workoutsCache, todayId));
+    document.querySelector('#stat-max-weight').previousElementSibling.textContent =
+      targetExercise === 'Body Weight' ? 'Current Weight' : '4 Weeks';
+    document.getElementById('stat-max-weight').textContent =
+      targetExercise === 'Body Weight'
+        ? last?.weight != null
+          ? `${last.weight}kg`
+          : '-'
+        : String(sessionsInLastWeeks(state.workoutsCache, todayId, 4));
+    document.querySelector('#stat-total-volume').previousElementSibling.textContent = 'Body Weight';
+    document.getElementById('stat-total-volume').textContent = last?.weight != null ? `${last.weight}kg` : '-';
+    document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Lifts';
+    document.getElementById('stat-total-reps').textContent = String(uniqueCanonicalExerciseNames(overview).length);
+    if (targetExercise === 'Body Weight') {
+      document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Entries';
+      document.getElementById('stat-total-reps').textContent = String(state.bodyweightCache.length);
     }
   } else {
     let maxW = 0;
@@ -246,16 +268,22 @@ export function renderChart(targetExercise) {
         }
       });
     if (isCardio) {
+      document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'Est. 1RM';
+      document.querySelector('#stat-total-volume').previousElementSibling.textContent = 'Volume (kg)';
+      document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Total Reps';
       document.querySelector('#stat-max-weight').previousElementSibling.textContent = 'Longest Time';
       document.getElementById('stat-max-weight').textContent = `${maxW} mins`;
       ['stat-est-1rm', 'stat-total-volume', 'stat-total-reps'].forEach(
         (id) => (document.getElementById(id).textContent = '-'),
       );
     } else {
+      document.querySelector('#stat-est-1rm').previousElementSibling.textContent = 'Est. 1RM';
+      document.querySelector('#stat-total-volume').previousElementSibling.textContent = 'Volume (kg)';
+      document.querySelector('#stat-total-reps').previousElementSibling.textContent = 'Total Reps';
       document.querySelector('#stat-max-weight').previousElementSibling.textContent = 'Peak Load';
       document.getElementById('stat-est-1rm').textContent = `${Math.round(best1RM)}kg`;
       document.getElementById('stat-max-weight').textContent = `${maxW}kg`;
-      document.getElementById('stat-total-volume').textContent = vol > 1000 ? `${(vol / 1000).toFixed(1)}k` : vol;
+      document.getElementById('stat-total-volume').textContent = vol > 1000 ? `${(vol / 1000).toFixed(1)}k` : `${vol}`;
       document.getElementById('stat-total-reps').textContent = reps;
     }
   }

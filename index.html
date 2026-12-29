@@ -22,7 +22,7 @@
 </head>
 <body class="bg-bg text-fg selection:bg-ring">
 
-    <header class="app-header fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-6 bg-bg/80 backdrop-blur-lg border-b border-line-soft">
+    <header class="app-header fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-6 bg-bg border-b border-line-soft">
         <div class="flex items-center gap-2 tracking-widest text-lg font-bold">
             MD REP<span class="text-accent font-medium">TRACK</span>
         </div>
@@ -146,8 +146,8 @@
                     <span id="date-warning-text">Logging to a different date</span>
                 </div>
 
-                <section class="collapsible-section bg-surface border border-line rounded-3xl" data-collapsible="timer" data-default-expanded="true">
-                    <button type="button" class="collapsible-header w-full flex justify-between items-center p-4 text-left" aria-expanded="true">
+                <section class="collapsible-section bg-surface border border-line rounded-3xl" data-collapsible="timer" data-default-expanded="false">
+                    <button type="button" class="collapsible-header w-full flex justify-between items-center p-4 text-left" aria-expanded="false">
                         <span class="text-xs text-subtle uppercase tracking-widest font-semibold">Rest Timer</span>
                         <div class="flex items-center gap-3">
                             <div id="timer-display" class="text-xl font-mono text-muted transition-colors duration-300">00:00</div>
@@ -160,7 +160,7 @@
                             <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
                             <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
                             <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="120">120s</button>
-                            <button type="button" id="timer-cancel" class="hidden min-h-11 flex-1 bg-red-500/10 text-red-500 text-xs py-2.5 rounded-full transition-colors font-medium" title="Cancel Timer">Stop</button>
+                            <button type="button" id="timer-cancel" class="hidden min-h-11 flex-1 bg-warn/15 text-warn text-xs py-2.5 rounded-full transition-colors font-semibold" title="Cancel Timer">Stop</button>
                         </div>
                         <button type="button" id="timer-notify-enable" class="hidden mt-2 w-full min-h-11 text-xs text-accent rounded-full border border-raised bg-input/50 hover:bg-input transition-colors">
                             Enable rest alerts when app is in background
@@ -293,9 +293,11 @@
         </div>
 
         <div id="view-history" class="view-section hidden max-w-md mx-auto">
-            <div class="flex justify-between items-end mb-8">
+            <div class="flex justify-between items-end mb-4">
                 <h2 class="text-2xl font-bold">History</h2>
             </div>
+            <input type="search" id="history-search" placeholder="Find a lift, session or date" autocomplete="off"
+                class="w-full min-h-11 mb-6 bg-input text-fg text-base rounded-2xl px-4 focus:outline-none focus:ring-1 focus:ring-ring" aria-label="Find a lift, session or date">
             <div id="history-list" class="space-y-0 pb-4">
                 <div class="flex justify-center py-10"><div class="loading-spinner"></div></div>
             </div>
@@ -315,19 +317,19 @@
                     </div>
                 </div>
                 
-                <div class="relative h-80 w-full">
+                <div class="relative h-48 w-full">
                     <canvas id="progressChart"></canvas>
                     <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center px-6 bg-surface rounded-2xl">
                         <i class="fa-solid fa-chart-line text-2xl text-muted mb-3"></i>
                         <p class="text-sm text-muted font-medium">No data yet</p>
-                        <p class="text-xs text-muted mt-1">Log workouts to see your progress chart.</p>
+                        <p id="chart-empty-copy" class="text-xs text-muted mt-1">Log workouts to see your progress chart.</p>
                     </div>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
                 <div class="bg-surface border border-line p-5 rounded-3xl">
-                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Best 1RM (Est)</div>
+                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Est. 1RM</div>
                     <div id="stat-est-1rm" class="text-2xl font-bold text-accent">-</div>
                 </div>
                 <div class="bg-surface border border-line p-5 rounded-3xl">
@@ -335,7 +337,7 @@
                     <div id="stat-max-weight" class="text-2xl font-bold text-fg">-</div>
                 </div>
                 <div class="bg-surface border border-line p-5 rounded-3xl">
-                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Total Vol</div>
+                    <div class="text-xs text-subtle uppercase tracking-widest font-semibold mb-1">Volume (kg)</div>
                     <div id="stat-total-volume" class="text-xl font-semibold text-fg3">-</div>
                 </div>
                 <div class="bg-surface border border-line p-5 rounded-3xl">
@@ -348,7 +350,7 @@
         <div id="view-flexibility" class="view-section hidden max-w-md mx-auto space-y-8">
             <h2 class="text-2xl font-bold">Mobility</h2>
             
-            <div class="bg-surface border border-line p-5 rounded-3xl flex flex-col gap-4">
+            <div class="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-20 bg-surface border border-line p-5 rounded-3xl flex flex-col gap-4">
                 <div class="flex justify-between items-center w-full">
                     <div class="flex flex-col">
                         <h2 class="text-xs text-subtle uppercase tracking-widest font-semibold">Interval Timer</h2>
@@ -361,7 +363,8 @@
                     <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="45">45s</button>
                     <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
                     <button type="button" class="flex-timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
-                    <button type="button" id="flex-timer-cancel" class="hidden min-h-11 flex-1 bg-red-500/10 text-red-500 text-xs py-2.5 rounded-full transition-colors font-medium" title="Cancel Timer">Stop</button>
+                    <button type="button" id="flex-timer-next" class="hidden min-h-11 flex-1 bg-input text-fg text-xs py-2.5 rounded-full transition-colors font-semibold">Next</button>
+                    <button type="button" id="flex-timer-cancel" class="hidden min-h-11 flex-1 bg-warn/15 text-warn text-xs py-2.5 rounded-full transition-colors font-semibold" title="End routine">End</button>
                 </div>
             </div>
 
@@ -392,7 +395,7 @@
         </div>
     </div>
 
-    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-bg/90 backdrop-blur-lg border-t border-line-soft pb-safe pt-2">
+    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-bg border-t border-line-soft pb-safe pt-2">
         <div class="grid grid-cols-4 items-center h-14 max-w-md mx-auto">
             <button class="nav-link active flex flex-col items-center justify-center w-full h-full gap-1.5" data-target="view-log" aria-current="page">
                 <i class="fa-solid fa-pen-nib text-lg"></i>

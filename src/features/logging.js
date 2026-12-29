@@ -1,8 +1,8 @@
-import { collection, addDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase.js';
 import { cardioExercises } from '../lib/constants.js';
 import { state } from '../lib/state.js';
 import { normalizeExerciseName, workoutsForExercise } from '../lib/exerciseNames.js';
+import { addUserDoc } from '../lib/writes.js';
+import { isPreviewSession } from '../lib/previewMode.js';
 import { getLocalDateId, rolledLogDateId, setButtonLoading, showToast } from '../lib/utils.js';
 
 function syncDateWarningBanner() {
@@ -154,10 +154,12 @@ export function initLogging() {
   window.addEventListener('pageshow', rollIfNewDay);
 
   const submitBtn = document.getElementById('log-submit-btn');
+  let savingLog = false;
 
   document.getElementById('log-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.currentUser) return;
+    if (!state.currentUser || savingLog) return;
+    savingLog = true;
     const exercise = normalizeExerciseName(document.getElementById('input-exercise').value);
     const weight = document.getElementById('input-weight').value;
     const reps = document.getElementById('input-reps').value;
@@ -165,6 +167,7 @@ export function initLogging() {
 
     if (!exercise) {
       showToast('Select an exercise', true);
+      savingLog = false;
       return;
     }
 
@@ -174,6 +177,7 @@ export function initLogging() {
 
     if (formattedWeight !== 'BW' && isNaN(formattedWeight)) {
       showToast(isCardio ? 'Enter valid minutes' : 'Invalid weight', true);
+      savingLog = false;
       return;
     }
     document.getElementById('input-weight').value = formattedWeight === 'BW' ? 'BW' : formattedWeight.toFixed(1);
@@ -185,7 +189,7 @@ export function initLogging() {
       const [y, m, d] = dateInputEl.value.split('-').map(Number);
       const logDate = new Date(y, m - 1, d, 12, 0, 0);
 
-      await addDoc(collection(db, 'users', state.currentUser.uid, 'workouts'), {
+      await addUserDoc('workouts', {
         exercise,
         weight: formattedWeight,
         reps: isCardio ? 0 : parseInt(reps),
@@ -193,6 +197,13 @@ export function initLogging() {
         timestamp: logDate,
         dateStr: logDate.toLocaleDateString(),
       });
+      if (isPreviewSession()) {
+        const { renderSessionLogs, renderHistory } = await import('./history.js');
+        const { renderPlan } = await import('./plan.js');
+        renderSessionLogs(state.workoutsCache);
+        renderHistory([...state.workoutsCache, ...state.bodyweightCache]);
+        renderPlan();
+      }
 
       const toastMsg = isCardio
         ? `Logged: ${exercise} (${formattedWeight} mins)`
@@ -206,6 +217,7 @@ export function initLogging() {
     } catch {
       showToast('Error saving workout', true);
     } finally {
+      savingLog = false;
       setButtonLoading(submitBtn, false);
     }
   });
