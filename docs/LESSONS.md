@@ -13,6 +13,7 @@ One line per entry. Breakages: `- YYYY-MM-DD: <what broke> | <what fixed it>`. F
 - Dec 2026: shipped a reliability and gym-floor pass — body weight by local day, undo before the snapshot, rest across tabs, Insights dates and a week line, bigger tap targets, stronger contrast, and solid-only icons.
 - Dec 2026: shipped a second gym-floor pass — first set circles on screen, skip a lift, History search, Insights body-weight and 4-week line, Mobility Next, and a smaller main JS bundle.
 - Dec 2026: shipped a third gym-floor pass — swap a lift for today, one-tap extra logs, rest stops after the last set, Mobility Pause and Previous, and pull-request checks.
+- 2026-12-29: Mobility hid the hold-length buttons while a routine ran, so a mid-routine change needed End and a restart | Keep 30/45/60/90 visible and put Prev, Pause, Next, and End on the row below
 - 2026-11-27: Rest timer paused podcasts and disabled Siri on iPhone because starting it held a Now Playing audio session (silent unlock buffer plus beeps scheduled for the whole rest; audio-element fallback is playback) | iOS timer never opens an audio session
 - 2026-10-29: Rest timer held a multi-minute media track that ducked podcasts for the whole rest | Play a brief end-only alert instead (#35)
 - 2026-10-26: Rest timer stalled when the app was backgrounded | Switch to wall-clock endsAt (#29)

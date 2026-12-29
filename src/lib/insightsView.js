@@ -92,12 +92,15 @@ export function historyMatches(items, query, context = {}) {
     const name = item?.type === 'bodyweight' ? 'body weight' : String(item?.exercise || '');
     const session = String(context.sessionName?.(date) || '');
     const program = String(context.programLabel?.(item) || '');
+    const load = item?.weight == null || item.weight === '' ? '' : `${item.weight}kg`;
     return (
       name.toLowerCase().includes(q) ||
       date.includes(q) ||
       historyDateText(item).includes(q) ||
       session.toLowerCase().includes(q) ||
-      program.toLowerCase().includes(q)
+      program.toLowerCase().includes(q) ||
+      load.toLowerCase().includes(q) ||
+      String(item?.weight ?? '').includes(q)
     );
   });
 }

@@ -97,6 +97,8 @@ function setRestBar(mode, seconds = 0) {
   bar.classList.toggle('rest-done', mode === 'done');
   document.body.classList.toggle('rest-open', show);
   if (label) label.textContent = mode === 'done' ? 'Go' : 'Rest';
+  const stop = document.getElementById('rest-bar-stop');
+  if (stop) stop.textContent = mode === 'done' ? 'Done' : 'Stop';
   if (time) time.textContent = clockText(seconds);
   if (mode === 'done') announceRest('Rest complete');
   else announceRest('');
