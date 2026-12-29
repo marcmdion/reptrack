@@ -1,3 +1,4 @@
+import { updateChartData, updateInsightsSummary } from './features/chart.js';
 import { renderHistory, renderSessionLogs } from './features/history.js';
 import { showRestCompleteFlash, startRest } from './features/navigation.js';
 import { primePlan } from './features/plan.js';
@@ -67,6 +68,8 @@ export function bootPreview() {
   primePlan(defaultStartDateId(today));
   renderSessionLogs(state.workoutsCache);
   renderHistory([...state.workoutsCache]);
+  updateChartData(state.workoutsCache);
+  updateInsightsSummary();
 
   const mode = new URLSearchParams(location.search).get('preview');
   if (mode === 'done') showRestCompleteFlash();
