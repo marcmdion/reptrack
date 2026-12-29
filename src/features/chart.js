@@ -1,6 +1,7 @@
 import { cardioExercises, chartColors } from '../lib/constants.js';
 import { chartDateIds, chartDateLabel, chartSpansYears, exerciseSelectKey, shouldRebuildExerciseSelect } from '../lib/chartView.js';
 import { normalizeExerciseName, uniqueCanonicalExerciseNames, workoutsForExercise } from '../lib/exerciseNames.js';
+import { insightsSummary, sessionDaysThisWeek } from '../lib/insightsView.js';
 import { getLocalDateId } from '../lib/utils.js';
 import { state } from '../lib/state.js';
 
@@ -95,8 +96,19 @@ export async function ensureChartReady() {
   return state.chartInstance;
 }
 
+export function updateInsightsSummary() {
+  const el = document.getElementById('insights-summary');
+  if (!el) return;
+  const last = state.bodyweightCache[0];
+  el.textContent = insightsSummary({
+    sessionCount: sessionDaysThisWeek(state.workoutsCache, getLocalDateId()),
+    lastBodyWeight: last?.weight ?? null,
+  });
+}
+
 export function updateChartData(workouts) {
   state.allWorkoutsCache = workouts;
+  updateInsightsSummary();
   const exercises = uniqueCanonicalExerciseNames(workouts);
   const exerciseSelect = document.getElementById('chart-exercise-select');
   const previousSel = exerciseSelect.value;

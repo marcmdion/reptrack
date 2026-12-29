@@ -5,7 +5,7 @@ const STORAGE_KEY = 'reptrack-theme';
 const THEMES = {
   dark: { label: 'Dark', meta: '#000000', swatch: ['#0a0a0a', '#00E676'] },
   stone: { label: 'Stone', meta: '#E9E6DF', swatch: ['#F4F2ED', '#3D6B4A'] },
-  japandi: { label: 'Japandi', meta: '#EFE9E1', swatch: ['#F8F4EE', '#9A5B3F'] },
+  japandi: { label: 'Japandi', meta: '#EFE9E1', swatch: ['#F8F4EE', '#8A4E34'] },
 };
 
 export function getTheme() {
