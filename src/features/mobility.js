@@ -147,13 +147,9 @@ function render() {
   document.getElementById('flex-set-title').textContent = `Routine ${run.routine}`;
   document.querySelectorAll('.flex-timer-btn').forEach((b) => {
     b.className = Number(b.dataset.time) === run.seconds ? TIME_ON : TIME_OFF;
-    b.classList.toggle('hidden', running);
   });
-  document.getElementById('flex-timer-cancel').classList.toggle('hidden', !running);
-  document.getElementById('flex-timer-next')?.classList.toggle('hidden', !running);
-  document.getElementById('flex-timer-prev')?.classList.toggle('hidden', !running);
+  document.getElementById('flex-timer-actions')?.classList.toggle('hidden', !running);
   const pauseBtn = document.getElementById('flex-timer-pause');
-  pauseBtn?.classList.toggle('hidden', !running);
   if (pauseBtn) pauseBtn.textContent = run.phase === 'paused' ? 'Resume' : 'Pause';
 
   const status = document.getElementById('flex-timer-status');
@@ -263,6 +259,12 @@ export function initMobility() {
         localStorage.setItem(SECONDS_KEY, String(run.seconds));
       } catch {
         // Private mode: duration just won't be remembered.
+      }
+      if (run.phase === 'paused') {
+        run.pausedLeft = run.seconds;
+        run.pausedFrom = 'work';
+        render();
+        return;
       }
       startAt(mobilityStartIndex(active(), run.index));
     }),

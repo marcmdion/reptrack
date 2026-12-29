@@ -63,6 +63,11 @@ describe('historyMatches', () => {
     expect(historyMatches(items, '  ')).toHaveLength(3);
   });
 
+  it('finds a body-weight row by the weight shown on History', () => {
+    expect(historyMatches(items, '79.4')).toEqual([items[2]]);
+    expect(historyMatches(items, '79.4kg')).toEqual([items[2]]);
+  });
+
   it('finds a session by the date shown on History', () => {
     const shown = new Date(2026, 10, 24).toLocaleDateString(undefined, {
       weekday: 'short',
