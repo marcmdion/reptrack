@@ -15,6 +15,7 @@ import {
   resolveDayKey,
   setCircleKind,
   shortDayLabel,
+  typedWeight,
 } from '../lib/planView.js';
 import {
   PROGRAM_ID,
@@ -318,6 +319,11 @@ function el(tag, className, text) {
   return node;
 }
 
+function weightFieldValue(weight) {
+  const n = Number(weight);
+  return Number.isFinite(n) ? String(n) : '';
+}
+
 function setCircle(reps, targetReps, label) {
   const btn = el('button');
   btn.type = 'button';
@@ -376,15 +382,49 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
     plus.innerHTML = '<i class="fa-solid fa-plus"></i>';
     plus.setAttribute('aria-label', `Raise ${item.name} next set weight`);
     let live = target.weight;
-    const label = el('span', 'text-sm font-bold text-fg w-[4.5rem] text-center', formatKg(live, item.each));
-    const apply = (direction) => {
-      live = stepWeight(item, live, direction);
+    const field = el('input', 'bg-input text-fg text-sm font-bold w-[4.5rem] min-h-11 text-center rounded-xl focus:outline-none');
+    field.type = 'text';
+    field.inputMode = 'decimal';
+    field.autocomplete = 'off';
+    field.dataset.nextWeight = '1';
+    field.value = weightFieldValue(live);
+    field.setAttribute('aria-label', `${item.name} next set weight in kg`);
+    const showLive = () => {
+      field.value = weightFieldValue(live);
+    };
+    const commitTyped = () => {
+      const typed = typedWeight(field.value);
+      if (typed == null) {
+        showLive();
+        return live;
+      }
+      live = typed;
       weightOverrides.set(exerciseKey(dateId, item.name), live);
-      label.textContent = formatKg(live, item.each);
+      showLive();
+      return live;
+    };
+    field.addEventListener('blur', () => {
+      commitTyped();
+      setTimeout(() => {
+        if (document.activeElement?.dataset?.nextWeight) return;
+        renderPlan();
+      }, 0);
+    });
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        field.blur();
+      }
+    });
+    const apply = (direction) => {
+      live = stepWeight(item, commitTyped(), direction);
+      weightOverrides.set(exerciseKey(dateId, item.name), live);
+      showLive();
     };
     bindStepper(minus, () => apply(-1));
     bindStepper(plus, () => apply(1));
-    weightBox.append(minus, label, plus);
+    weightBox.append(minus, field, plus);
+    if (item.each) weightBox.append(el('span', 'text-xs text-muted', 'ea'));
     rightCol.append(el('span', 'text-xs uppercase tracking-widest text-muted', 'Next set'), weightBox);
   } else if (!allSetsLogged) {
     rightCol.append(el('span', 'text-sm font-bold text-fg', 'BW'));
@@ -411,7 +451,16 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
       btn.title = `${formatKg(d.weight, item.each)} × ${d.reps}`;
       btn.onclick = () => editSet(item, d, key, btn.id, target.savedWeight);
     } else {
-      btn.onclick = () => logSet(plan, item, index, s, dateId, target, key);
+      btn.onclick = () => {
+        const typedField = row.querySelector('input[data-next-weight]');
+        if (typedField) {
+          const typed = typedWeight(typedField.value);
+          if (typed != null) weightOverrides.set(exerciseKey(dateId, item.name), typed);
+        }
+        const liveDocs = todaysDocs(dateId, item.name).sort((a, b) => a.setIndex - b.setIndex);
+        const liveTarget = targetFor(item, dateId, liveDocs);
+        logSet(plan, item, index, s, dateId, liveTarget, key);
+      };
     }
     circles.append(btn);
   });
@@ -534,6 +583,7 @@ export function renderPlan() {
   const titleEl = document.getElementById('plan-title');
   const weekEl = document.getElementById('plan-week');
   if (!container || !titleEl || !weekEl) return;
+  if (container.contains(document.activeElement) && document.activeElement?.dataset?.nextWeight) return;
   if (!state.currentUser) {
     container.innerHTML =
       '<div class="text-center py-6 text-subtle text-sm">Sign in to see today\'s plan.</div>';
