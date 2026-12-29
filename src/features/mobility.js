@@ -47,21 +47,25 @@ function startPhase(phase, index, seconds) {
 }
 
 function onTick() {
-  if (remaining() > 0) {
-    renderTimers();
-    return;
-  }
-  if (run.phase === 'work') {
-    run.done.add(run.index);
-    navigator.vibrate?.([200, 100, 200]);
-    if (run.index + 1 >= exercises().length) {
-      finish();
-      return;
+  if (run.phase !== 'work' && run.phase !== 'gap') return;
+  // Catch up every phase that ended while the tab was in the background.
+  while (remaining() <= 0) {
+    if (run.phase === 'work') {
+      run.done.add(run.index);
+      navigator.vibrate?.([200, 100, 200]);
+      if (run.index + 1 >= exercises().length) {
+        finish();
+        return;
+      }
+      run.phase = 'gap';
+      run.index += 1;
+      run.endsAt += GAP_SECONDS * 1000;
+    } else {
+      run.phase = 'work';
+      run.endsAt += run.seconds * 1000;
     }
-    startPhase('gap', run.index + 1, GAP_SECONDS);
-  } else if (run.phase === 'gap') {
-    startPhase('work', run.index, run.seconds);
   }
+  render();
 }
 
 function startAt(index) {
@@ -193,8 +197,14 @@ export function initMobility() {
   );
   document.getElementById('flex-timer-cancel').addEventListener('click', stop);
   // Screen lock is released when the app is hidden; take it back on return
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && (run.phase === 'work' || run.phase === 'gap')) keepScreenOn(true);
-  });
+  const catchUp = () => {
+    if (document.visibilityState === 'hidden') return;
+    if (run.phase === 'work' || run.phase === 'gap') {
+      keepScreenOn(true);
+      onTick();
+    }
+  };
+  document.addEventListener('visibilitychange', catchUp);
+  window.addEventListener('pageshow', catchUp);
   render();
 }

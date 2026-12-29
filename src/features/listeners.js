@@ -8,12 +8,22 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
-import { showToast } from '../lib/utils.js';
+import { firestoreListenErrorMessage, showToast } from '../lib/utils.js';
 import { updateChartData } from './chart.js';
 import { renderHistory, renderSessionLogs } from './history.js';
 import { saveSessionName, syncSessionNameInput, getSelectedLogDateId } from './sessions.js';
 import { updateRecentExerciseChips } from './recent-exercises.js';
 import { renderPlan } from './plan.js';
+import { fetchBodyWeightStatus } from './bodyweight.js';
+
+function onListenError(error) {
+  const message = firestoreListenErrorMessage(error);
+  showToast(message, true);
+  const history = document.getElementById('history-list');
+  if (history && /loading-spinner/.test(history.innerHTML)) {
+    history.innerHTML = `<div class="text-center text-subtle mt-10 text-sm">${message}</div>`;
+  }
+}
 
 export function setupRealtimeListeners() {
   if (!state.currentUser) return;
@@ -33,6 +43,7 @@ export function setupRealtimeListeners() {
         if (document.getElementById('input-exercise').value)
           document.getElementById('input-exercise').dispatchEvent(new Event('change'));
       },
+      onListenError,
     ),
   );
 
@@ -42,7 +53,9 @@ export function setupRealtimeListeners() {
       (snapshot) => {
         state.bodyweightCache = snapshot.docs.map((d) => ({ id: d.id, type: 'bodyweight', ...d.data() }));
         refreshHistoryView();
+        fetchBodyWeightStatus();
       },
+      onListenError,
     ),
   );
 
@@ -55,7 +68,7 @@ export function setupRealtimeListeners() {
       syncSessionNameInput();
       refreshHistoryView();
       renderPlan();
-    }),
+    }, onListenError),
   );
 }
 

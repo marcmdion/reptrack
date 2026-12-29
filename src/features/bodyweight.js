@@ -5,13 +5,11 @@ import {
   getDocs,
   query,
   orderBy,
-  limit,
   updateDoc,
-  where,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
 import { state } from '../lib/state.js';
-import { getLocalDateId, showToast } from '../lib/utils.js';
+import { getLocalDateId, latestEntryOnDate, showToast } from '../lib/utils.js';
 
 const btnSaveBW = document.getElementById('btn-save-bw');
 const inputBW = document.getElementById('input-bodyweight');
@@ -27,22 +25,21 @@ function setBwUi({ statusText, valueText }) {
 export async function fetchBodyWeightStatus() {
   if (!state.currentUser) return;
   const icon = btnSaveBW.querySelector('i');
-  const [y, m, d] = dateInput.value.split('-').map(Number);
-  const selectedDateStr = new Date(y, m - 1, d).toLocaleDateString();
   const selectedDateId = dateInput.value;
   const isToday = selectedDateId === getLocalDateId();
 
   try {
-    const snapTarget = await getDocs(
-      query(
-        collection(db, 'users', state.currentUser.uid, 'bodyweight'),
-        where('dateStr', '==', selectedDateStr),
-        limit(1),
-      ),
-    );
-    if (!snapTarget.empty) {
-      state.todayBWDocId = snapTarget.docs[0].id;
-      inputBW.value = snapTarget.docs[0].data().weight;
+    let entries = state.bodyweightCache;
+    if (!entries.length) {
+      const snap = await getDocs(
+        query(collection(db, 'users', state.currentUser.uid, 'bodyweight'), orderBy('timestamp', 'desc')),
+      );
+      entries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+    const match = latestEntryOnDate(entries, selectedDateId);
+    if (match) {
+      state.todayBWDocId = match.id;
+      inputBW.value = match.weight;
       setBwUi({
         statusText: isToday ? 'Logged today' : 'Logged this session',
         valueText: `${inputBW.value} kg`,
@@ -50,16 +47,16 @@ export async function fetchBodyWeightStatus() {
       inputBW.disabled = true;
       icon.className = 'fa-solid fa-pen text-muted';
       btnSaveBW.title = 'Edit body weight';
+      btnSaveBW.disabled = false;
     } else {
       state.todayBWDocId = null;
       inputBW.disabled = false;
       icon.className = 'fa-solid fa-check';
       btnSaveBW.title = 'Save body weight';
-      const snapLast = await getDocs(
-        query(collection(db, 'users', state.currentUser.uid, 'bodyweight'), orderBy('timestamp', 'desc'), limit(1)),
-      );
-      if (!snapLast.empty) {
-        inputBW.value = snapLast.docs[0].data().weight;
+      btnSaveBW.disabled = false;
+      const last = entries[0];
+      if (last) {
+        inputBW.value = last.weight;
         setBwUi({
           statusText: isToday ? 'Last recorded' : 'Not logged this session',
           valueText: `${inputBW.value} kg`,
@@ -122,7 +119,7 @@ export function initBodyweight() {
     } catch {
       showToast('Error saving', true);
     } finally {
-      if (!inputBW.disabled) btnSaveBW.disabled = false;
+      btnSaveBW.disabled = false;
     }
   });
 }

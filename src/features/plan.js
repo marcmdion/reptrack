@@ -9,6 +9,7 @@ import { cardioExercises } from '../lib/constants.js';
 import {
   formatKg,
   logDate,
+  canUndoLoggedSet,
   mergeTarget,
   mondayFirstOrder,
   progressSummary,
@@ -175,7 +176,7 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
         label: 'Undo',
         run: () => {
           const logged = state.workoutsCache.find((w) => w.id === ref.id);
-          if (state.currentUser?.uid !== uid || logged?.weight !== target.weight || logged?.reps !== target.reps) return;
+          if (state.currentUser?.uid !== uid || !canUndoLoggedSet(logged, target)) return;
           if (startedRest) stopRest();
           withPending(key, async () => {
             await deleteDoc(ref);
