@@ -19,9 +19,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/reptrack/assets/index-DS2hTtjO.js"></script>
+  <script type="module" crossorigin src="/reptrack/assets/index-BxF8YrPf.js"></script>
   <link rel="modulepreload" crossorigin href="/reptrack/assets/firebase-auth-cE8x0ZwH.js">
-  <link rel="stylesheet" crossorigin href="/reptrack/assets/index-DJJ56kNF.css">
+  <link rel="stylesheet" crossorigin href="/reptrack/assets/index-C2yAxIO4.css">
 <link rel="manifest" href="/reptrack/manifest.webmanifest"></head>
 <body class="bg-bg text-fg selection:bg-ring">
 
@@ -95,7 +95,7 @@
                     <input id="plan-set-weight" class="mt-1 w-full rounded-xl bg-input p-3 text-base text-fg" required>
                 </label>
                 <label class="text-sm text-muted">
-                    Reps
+                    <span id="plan-set-reps-label">Reps</span>
                     <input id="plan-set-reps" type="number" min="0" step="1" inputmode="numeric" class="mt-1 w-full rounded-xl bg-input p-3 text-base text-fg" required>
                 </label>
             </div>
@@ -158,12 +158,14 @@
                         </div>
                     </button>
                     <div class="collapsible-body px-4 pb-4">
-                        <div class="flex justify-between gap-2">
-                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="30">30s</button>
-                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
-                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
-                            <button type="button" class="timer-btn min-h-11 flex-1 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="120">120s</button>
-                            <button type="button" id="timer-cancel" class="hidden min-h-11 flex-1 bg-warn/15 text-warn text-xs py-2.5 rounded-full transition-colors font-semibold" title="Cancel Timer">Stop</button>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" class="timer-btn min-h-11 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="30">30s</button>
+                            <button type="button" class="timer-btn min-h-11 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="60">60s</button>
+                            <button type="button" class="timer-btn min-h-11 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="90">90s</button>
+                            <button type="button" class="timer-btn min-h-11 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="120">120s</button>
+                            <button type="button" class="timer-btn min-h-11 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="150">150s</button>
+                            <button type="button" class="timer-btn min-h-11 bg-input hover:bg-raised text-muted text-xs py-2.5 rounded-full transition-colors font-medium" data-time="180">180s</button>
+                            <button type="button" id="timer-cancel" class="hidden min-h-11 col-span-3 bg-warn/15 text-warn text-xs py-2.5 rounded-full transition-colors font-semibold" title="Cancel Timer">Stop</button>
                         </div>
                         <button type="button" id="timer-notify-enable" class="hidden mt-2 w-full min-h-11 text-xs text-accent rounded-full border border-raised bg-input/50 hover:bg-input transition-colors">
                             Enable rest alerts when app is in background
@@ -178,7 +180,7 @@
                         <div class="text-xs text-subtle uppercase tracking-widest font-semibold">Today's Plan</div>
                         <div id="plan-title" class="text-xl font-bold text-fg mt-0.5">—</div>
                     </div>
-                    <button type="button" id="plan-week" class="min-h-11 text-xs font-semibold uppercase tracking-widest px-3 rounded-full bg-input text-accent border border-raised" title="Change program start date">Week 1</button>
+                    <button type="button" id="plan-week" class="min-h-11 text-xs font-semibold tracking-wide px-3 rounded-full bg-input text-accent border border-raised" title="Change program start date">Muscle · Week 1</button>
                 </div>
                 <div id="plan-body">
                     <div class="flex justify-center py-6"><div class="loading-spinner"></div></div>

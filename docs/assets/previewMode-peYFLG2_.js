@@ -1,1 +1,0 @@
-import{i as a,p as e,e as r}from"./firebase-BXzJkC0t.js";import{h as s}from"./index-DS2hTtjO.js";const o=a(s,{localCache:e({tabManager:r()})});function n(){try{return!1}catch{return!1}}export{o as d,n as i};
