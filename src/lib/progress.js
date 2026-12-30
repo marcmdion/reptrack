@@ -22,11 +22,11 @@ export function formatProgressLoad(weight, each = false) {
   return `${num}kg${each ? ' ea' : ''}`;
 }
 
-/** ↑ heavier than last, ↓ lighter, = same load. Bodyweight is always =. */
+/** ↑ heavier than last, ↓ lighter, = same load. Bodyweight counts as 0 added load. */
 export function loadArrow(lastWeight, todayWeight) {
-  if (isBodyWeight(lastWeight) || isBodyWeight(todayWeight)) return '=';
-  const last = Number(lastWeight);
-  const today = Number(todayWeight);
+  if (isBodyWeight(lastWeight) && isBodyWeight(todayWeight)) return '=';
+  const last = isBodyWeight(lastWeight) ? 0 : Number(lastWeight);
+  const today = isBodyWeight(todayWeight) ? 0 : Number(todayWeight);
   if (!Number.isFinite(last) || !Number.isFinite(today)) return '=';
   if (today > last + 1e-9) return '↑';
   if (today < last - 1e-9) return '↓';
@@ -41,17 +41,21 @@ export function loadArrow(lastWeight, todayWeight) {
 export function progressLine(last, todayWeight, { each = false } = {}) {
   if (!last?.reps?.length) return '';
   const weights = last.weights?.length ? last.weights : [last.weight];
-  const bodyweight = weights.some(isBodyWeight) || isBodyWeight(todayWeight);
+  const numeric = (weight) => (isBodyWeight(weight) ? 0 : Number(weight));
+  const mixedBw = weights.some(isBodyWeight) && weights.some((w) => !isBodyWeight(w));
+  const allBw = weights.every(isBodyWeight) && isBodyWeight(todayWeight);
   const uniform = weights.every((w) => w === weights[0] || Number(w) === Number(weights[0]));
-  const lastLoad = bodyweight || uniform
+  const lastLoad = allBw || (!mixedBw && (weights.every(isBodyWeight) || uniform))
     ? formatProgressLoad(weights[0], each)
     : `${weights.map((w) => {
+      if (isBodyWeight(w)) return 'BW';
       const n = Number(w);
       return Number.isInteger(n) ? String(n) : n.toFixed(1);
     }).join('/')}kg${each ? ' ea' : ''}`;
-  const baseline = bodyweight ? 'BW' : Math.min(...weights.map(Number));
-  const arrow = loadArrow(baseline, bodyweight ? 'BW' : todayWeight);
-  return `Last ${lastLoad} · ${last.reps.join('/')} → Today ${formatProgressLoad(bodyweight ? 'BW' : todayWeight, each)} ${arrow}`;
+  const baseline = allBw ? 'BW' : Math.min(...weights.map(numeric));
+  const today = isBodyWeight(todayWeight) ? 'BW' : todayWeight;
+  const arrow = loadArrow(allBw ? 'BW' : baseline, today);
+  return `Last ${lastLoad} · ${last.reps.join('/')} → Today ${formatProgressLoad(today, each)} ${arrow}`;
 }
 
 /** Epley estimate. Null for bodyweight, a non-numeric load, or a set with no reps. */

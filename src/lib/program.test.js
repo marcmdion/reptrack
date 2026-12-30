@@ -44,14 +44,15 @@ describe('schedule', () => {
 });
 
 describe('getDayPlan', () => {
-  it('switches cardio at week 4', () => {
+  it('switches cardio after the first deload, and keeps deload weeks easy', () => {
     expect(getDayPlan('cardio', 3).items.map((i) => i.minutes)).toEqual([45]);
-    expect(getDayPlan('cardio', 4).items.map((i) => i.minutes)).toEqual([20, 25]);
+    expect(getDayPlan('cardio', 4).items.map((i) => i.name)).toEqual(['Incline Walk']);
+    expect(getDayPlan('cardio', 5).items.map((i) => i.minutes)).toEqual([20, 25]);
   });
 
-  it('adds a 4th set to the first two lifts after week 8', () => {
-    expect(getDayPlan('upperA', 8).items.map((i) => i.sets)).toEqual([3, 3, 3, 3, 3, 3, undefined]);
-    expect(getDayPlan('upperA', 9).items.map((i) => i.sets)).toEqual([4, 4, 3, 3, 3, 3, undefined]);
+  it('uses block sets instead of adding a fourth set after week 8', () => {
+    expect(getDayPlan('upperA', 8).items.filter((i) => !i.cardio).every((i) => i.sets === 2)).toBe(true);
+    expect(getDayPlan('upperA', 9).items.find((i) => i.name === 'Bench Press').sets).toBe(5);
   });
 });
 

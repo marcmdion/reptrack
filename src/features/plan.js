@@ -13,6 +13,7 @@ import {
   formatKg,
   ignoreRepeatTap,
   logDate,
+  loggedLoad,
   loggedSetLine,
   canUndoLoggedSet,
   mergeTarget,
@@ -23,11 +24,14 @@ import {
   setLogKey,
   shortDayLabel,
   shouldStartRest,
+  typedPullupLoad,
   typedWeight,
+  weightFieldValue,
 } from '../lib/planView.js';
 import { applyPlanSwaps, swapChoices } from '../lib/swapView.js';
 import {
   PROGRAM_ID,
+  blockForWeek,
   dayKeyForDate,
   defaultStartDateId,
   getDayPlan,
@@ -35,6 +39,8 @@ import {
   lastSessionSets,
   pastSessions,
   programDays,
+  restSecondsFor,
+  weekBadge,
   weekNumber,
   weekSchedule,
   stepWeight,
@@ -42,7 +48,6 @@ import {
 import { startRest, stopRest } from './navigation.js';
 import { getSelectedLogDateId, saveSessionName } from './sessions.js';
 
-const REST_SECONDS = 90;
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DETRAIN_DISMISS_KEY = 'reptrack-detrain-dismiss';
 const SKIP_KEY = 'reptrack-skipped';
@@ -244,8 +249,8 @@ async function ensureSessionName(dateId, label) {
   }
 }
 
-function startRestTimer() {
-  startRest(REST_SECONDS);
+function startRestTimer(item) {
+  startRest(item?.restSeconds || restSecondsFor(item) || 90);
 }
 
 async function withPending(key, fn, onError = () => showToast('Error saving', true)) {
@@ -272,8 +277,8 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
   if (isPreviewSession()) {
     const payload = {
       exercise: item.name,
-      weight: target.weight,
-      plannedWeight: target.weight,
+      weight: loggedLoad(target.weight, item),
+      plannedWeight: loggedLoad(target.weight, item),
       reps: target.reps,
       setCount: 1,
       timestamp: logDate(dateId, itemIndex),
@@ -283,10 +288,11 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
       setIndex,
       targetSets: item.sets,
       targetReps: target.reps,
+      deload: !!item.deload,
     };
     void addUserDoc('workouts', payload).then((ref) => {
       const finished = sessionFinished(plan, dateId);
-      if (shouldStartRest({ supersetFirst: !!item.supersetFirst, sessionFinished: finished })) startRestTimer();
+      if (shouldStartRest({ supersetFirst: !!item.supersetFirst, sessionFinished: finished })) startRestTimer(item);
       else if (finished) stopRest();
       ensureSessionName(dateId, plan.label);
       void refreshAfterLocalWrite().then(revealNextSet);
@@ -309,8 +315,8 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
   }
   const payload = {
     exercise: item.name,
-    weight: target.weight,
-    plannedWeight: target.weight,
+    weight: loggedLoad(target.weight, item),
+    plannedWeight: loggedLoad(target.weight, item),
     reps: target.reps,
     setCount: 1,
     timestamp: logDate(dateId, itemIndex),
@@ -320,13 +326,14 @@ function logSet(plan, item, itemIndex, setIndex, dateId, target, key) {
     setIndex,
     targetSets: item.sets,
     targetReps: target.reps,
+    deload: !!item.deload,
   };
   const localId = `local-${claim}`;
   const local = { id: localId, type: 'workout', pending: true, ...payload, timestamp: stampOf(payload.timestamp) };
   state.workoutsCache = [local, ...state.workoutsCache.filter((w) => w.id !== localId)];
   const finished = sessionFinished(plan, dateId);
   const startedRest = shouldStartRest({ supersetFirst: !!item.supersetFirst, sessionFinished: finished });
-  if (startedRest) startRestTimer();
+  if (startedRest) startRestTimer(item);
   else if (finished) stopRest();
   ensureSessionName(dateId, plan.label);
   void refreshAfterLocalWrite().then(revealNextSet);
@@ -382,16 +389,19 @@ function editSet(item, set, key, chipId, savedWeight) {
   const remove = document.getElementById('plan-set-remove');
   const cancel = document.getElementById('plan-set-cancel');
   const error = document.getElementById('plan-set-editor-error');
-  const bodyweight = item.equip === 'bw';
+  const bodyweight = item.equip === 'bw' && !item.loadable;
   document.getElementById('plan-set-editor-details').textContent = `${item.name} · Set ${set.setIndex + 1}`;
-  document.getElementById('plan-set-weight-label').textContent = bodyweight ? 'Load' : item.each ? 'Load (kg each)' : 'Load (kg)';
-  weight.type = bodyweight ? 'text' : 'number';
+  document.getElementById('plan-set-weight-label').textContent = item.loadable
+    ? 'Load (kg, BW, or minus for assist)'
+    : bodyweight ? 'Load' : item.each ? 'Load (kg each)' : 'Load (kg)';
+  weight.type = 'text';
   weight.readOnly = bodyweight;
-  weight.min = '0';
+  weight.min = item.loadable ? '' : '0';
   weight.step = '0.1';
-  weight.inputMode = 'decimal';
-  weight.value = set.weight;
+  weight.inputMode = item.loadable ? 'text' : 'decimal';
+  weight.value = item.loadable ? weightFieldValue(set.weight) : set.weight;
   reps.value = set.reps;
+  document.getElementById('plan-set-reps-label').textContent = item.timed ? 'Seconds' : 'Reps';
   error.textContent = '';
 
   async function writeSet(change, successMessage) {
@@ -414,7 +424,7 @@ function editSet(item, set, key, chipId, savedWeight) {
   form.onsubmit = (event) => {
     event.preventDefault();
     writeSet(() => updateUserDoc('workouts', setId, {
-      weight: bodyweight ? set.weight : weight.valueAsNumber,
+      weight: bodyweight ? set.weight : item.loadable ? loggedLoad(typedPullupLoad(weight.value) ?? set.weight, item) : Number(weight.value),
       reps: reps.valueAsNumber,
       // Older sets stored only the actual weight, so retain the current saved plan on first edit.
       plannedWeight: set.plannedWeight ?? savedWeight,
@@ -549,11 +559,6 @@ function el(tag, className, text) {
   return node;
 }
 
-function weightFieldValue(weight) {
-  const n = Number(weight);
-  return Number.isFinite(n) ? String(n) : '';
-}
-
 function setCircle(reps, targetReps, label) {
   const btn = el('button');
   btn.type = 'button';
@@ -604,7 +609,8 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   info.append(title);
 
   const meta = el('div', 'text-xs mt-1 flex flex-wrap gap-x-2');
-  meta.append(el('span', 'text-muted font-mono', `${item.sets} × ${target.reps}${item.each ? ' ea' : ''}${item.note ? ` (${item.note})` : ''}`));
+  const unit = item.timed ? 's' : '';
+  meta.append(el('span', 'text-muted font-mono', `${item.sets} × ${target.reps}${unit}${item.each ? ' ea' : ''}${item.note ? ` (${item.note})` : ''}`));
   if (item.superset) {
     const text = item.supersetFirst ? `No rest, go to ${item.superset}` : `Superset w/ ${item.superset}`;
     meta.append(el('span', 'text-info', text));
@@ -613,7 +619,7 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
   top.append(info);
 
   const rightCol = el('div', 'flex items-center justify-end gap-2 ml-auto');
-  if (!allSetsLogged && target.weight !== 'BW') {
+  if (!allSetsLogged && (target.weight !== 'BW' || item.loadable)) {
     const weightBox = el('div', 'flex items-center gap-1');
     const minus = el('button', 'w-11 h-11 rounded-full bg-input text-muted hover:text-fg text-sm select-none');
     minus.type = 'button';
@@ -626,7 +632,7 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
     plus.innerHTML = '<i class="fa-solid fa-plus"></i>';
     plus.setAttribute('aria-label', `Raise ${item.name} next set weight`);
     let live = target.weight;
-    const field = el('input', 'bg-input text-fg text-sm font-bold w-[4.5rem] min-h-11 text-center rounded-xl focus:outline-none');
+    const field = el('input', 'bg-input text-fg text-base font-bold w-[4.5rem] min-h-11 text-center rounded-xl focus:outline-none');
     field.type = 'text';
     field.inputMode = 'decimal';
     field.autocomplete = 'off';
@@ -637,12 +643,12 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
       field.value = weightFieldValue(live);
     };
     const commitTyped = () => {
-      const typed = typedWeight(field.value);
+      const typed = item.loadable ? typedPullupLoad(field.value) : typedWeight(field.value);
       if (typed == null) {
         showLive();
         return live;
       }
-      live = typed;
+      live = item.loadable ? loggedLoad(typed, item) : typed;
       weightOverrides.set(exerciseKey(dateId, item.name), live);
       showLive();
       return live;
@@ -679,20 +685,21 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
 
   top.append(rightCol);
   row.append(top);
-  const last = lastSessionSets(state.workoutsCache, item.name, dateId, dateIdOf, 3);
+  const last = lastSessionSets(state.workoutsCache, item.name, dateId, dateIdOf, item.sets || 3);
   const line = last ? progressLine(last, target.weight, { each: !!item.each }) : '';
   if (line) row.append(el('div', 'text-xs text-muted mt-1 leading-snug', line));
   if (item.swappedFrom) row.append(el('div', 'text-xs text-muted mt-1', `Swapped from ${item.swappedFrom}`));
-  if (item.equip !== 'bw') row.append(detrainNote(item, dateId, target.weight, !allSetsLogged));
+  if (item.equip !== 'bw' && !item.deload) row.append(detrainNote(item, dateId, target.weight, !allSetsLogged));
 
   const circles = el('div', 'flex gap-3 mt-3');
   let done = 0;
   sets.forEach((d, s) => {
     const label = `${item.name} set ${s + 1}`;
     const key = `${exerciseKey(dateId, item.name)}|${s}`;
+    const unitLabel = item.timed ? 'seconds' : 'reps';
     const btn = setCircle(d?.reps, target.reps, d
-      ? `Edit ${label}, ${formatKg(d.weight, item.each)}, ${d.reps} reps`
-      : `Log ${label}, ${formatKg(target.weight, item.each)}, ${target.reps} reps`);
+      ? `Edit ${label}, ${formatKg(d.weight, item.each)}, ${d.reps} ${unitLabel}`
+      : `Log ${label}, ${formatKg(target.weight, item.each)}, ${target.reps} ${unitLabel}`);
     btn.id = `plan-${plan.key}-${index}-set-${s}`;
     btn.addEventListener('pointerdown', () => {
       setPointerDown = true;
@@ -716,8 +723,8 @@ function renderLiftRow(plan, item, index, liftNumber, dateId) {
       btn.onclick = () => {
         const typedField = row.querySelector('input[data-next-weight]');
         if (typedField) {
-          const typed = typedWeight(typedField.value);
-          if (typed != null) weightOverrides.set(exerciseKey(dateId, item.name), typed);
+          const typed = item.loadable ? typedPullupLoad(typedField.value) : typedWeight(typedField.value);
+          if (typed != null) weightOverrides.set(exerciseKey(dateId, item.name), item.loadable ? loggedLoad(typed, item) : typed);
         }
         const liveDocs = todaysDocs(dateId, item.name).sort((a, b) => a.setIndex - b.setIndex);
         const liveTarget = targetFor(item, dateId, liveDocs);
@@ -869,6 +876,7 @@ function renderStartDateEditor(container) {
     if (!input.value) return;
     startDateId = input.value;
     renderPlan();
+    if (isPreviewSession()) return;
     try {
       await setDoc(settingsRef(), { startDate: startDateId }, { merge: true });
     } catch {
@@ -908,7 +916,12 @@ export function renderPlan() {
   const plan = planFor(dateId);
 
   titleEl.textContent = plan.label;
-  weekEl.textContent = beforeStart ? 'Not started' : `Week ${week}`;
+  weekEl.textContent = beforeStart ? 'Not started' : weekBadge(week);
+  const deloadWeek = !beforeStart && blockForWeek(week).deload;
+  weekEl.classList.toggle('text-warn', deloadWeek);
+  weekEl.classList.toggle('text-accent', !deloadWeek);
+  weekEl.classList.toggle('border-warn/40', deloadWeek);
+  weekEl.classList.toggle('border-raised', !deloadWeek);
 
   container.innerHTML = '';
   renderDayPicker(container, dateId, dayKey);

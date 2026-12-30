@@ -7,19 +7,42 @@ import { PROGRAM_ID, dayKeyForDate } from './program.js';
  * (32 stays 32). Null when the text is not a usable load, so the previous
  * weight can stay.
  */
-export function typedWeight(raw) {
+export function typedWeight(raw, { allowNegative = false } = {}) {
   const text = String(raw ?? '').trim().replace(/kg$/i, '').trim();
   if (!text) return null;
   const n = Number(text);
-  if (!Number.isFinite(n) || n < 0) return null;
+  if (!Number.isFinite(n) || (n < 0 && !allowNegative)) return null;
   return Math.round(n * 10) / 10;
 }
 
-/** "35kg", "12.5kg ea", or "BW" for bodyweight. */
+/** "35kg", "12.5kg ea", "-10kg" for assisted pull-ups, or "BW" for bodyweight. */
 export function formatKg(weight, each) {
   if (weight === 'BW') return 'BW';
   const n = Number(weight);
   return `${Number.isInteger(n) ? n : n.toFixed(1)}kg${each ? ' ea' : ''}`;
+}
+
+/** Next-set field text: BW stays BW, otherwise the kilo number. */
+export function weightFieldValue(weight) {
+  if (weight === 'BW') return 'BW';
+  const n = Number(weight);
+  return Number.isFinite(n) ? String(n) : '';
+}
+
+/** Store a logged pull-up load as BW when it is bodyweight, otherwise the kilo number. */
+export function loggedLoad(weight, item) {
+  if (!item?.loadable) return weight;
+  if (weight === 'BW' || weight === '' || weight == null) return 'BW';
+  const n = Number(weight);
+  if (!Number.isFinite(n) || n === 0) return 'BW';
+  return n;
+}
+
+/** Parse a typed pull-up load: BW, added kilos, or a negative assisted load. */
+export function typedPullupLoad(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text || text.toUpperCase() === 'BW') return 'BW';
+  return typedWeight(text, { allowNegative: true });
 }
 
 /** Noon on the given day, like manual logs; the seconds offset keeps sets in order. */
